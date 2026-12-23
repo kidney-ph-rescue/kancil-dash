@@ -86,7 +86,7 @@ export class Room {
     return code;
   }
   async connect(code) {
-    this.code = code; this.base = 'kancildash/v1/' + code + '/';
+    this.code = code; this.base = 'kancildash/v2/' + code + '/';
     const url = this.brokers[ABC.indexOf(code[0]) % this.brokers.length];
     const m = new Mqtt(url);
     await m.open(this.base + '+', (t, x) => this.recv(t, x), () => this.reconnect());
@@ -102,7 +102,7 @@ export class Room {
   }
   send(o) { if (this.m) this.m.send(this.base + this.id, JSON.stringify(o)); }
   hello(ask) {
-    const p = this.me, o = { t: 'hi', n: p.name, s: p.skin, h: p.host ? 1 : 0, r: p.racing, d: Math.round(p.d), x: p.dead ? 1 : 0 };
+    const p = this.me, o = { t: 'hi', n: p.name, s: p.skin, h: p.host ? 1 : 0, r: p.racing, d: +p.d.toFixed(1), x: p.dead ? 1 : 0 };
     if (ask) o.q = 1;
     if (p.host && this.seed) { o.R = this.round; o.S = this.seed; o.A = Date.now() - this.startedAt; }
     this.send(o);
@@ -121,7 +121,7 @@ export class Room {
     }
     p.seen = Date.now();
     if (o.t === 'hi') {
-      p.name = cleanName(o.n); p.skin = num(o.s, 0, 20) | 0; p.host = !!o.h;
+      p.name = cleanName(o.n); p.skin = num(o.s, 0, 99) | 0; p.host = !!o.h;
       p.racing = num(o.r, 0, 1e6);
       if (o.x) { p.dead = true; p.d = num(o.d, 0, 1e6); }
       if (o.q) this.hello();
@@ -134,7 +134,7 @@ export class Room {
     } else if (o.t === 'go' && p.host) {
       if (num(o.R, 0, 1e6) > this.round) { this.round = num(o.R, 0, 1e6); this.begin(num(o.S, 1, 4294967295)); }
     } else if (o.t === 'p') {
-      const nd = num(o.d, 0, 1e6); if (nd > p.d + .5) p.moved = Date.now(); p.d = nd; p.lane = num(o.l, -1, 1); p.y = num(o.y, 0, 9); p.slide = !!o.z; p.at = performance.now();
+      const nd = num(o.d, 0, 1e6); if (nd > p.d + .5) p.moved = Date.now(); p.d = nd; p.lane = num(o.l, -1, 1); p.y = num(o.y, 0, 9); p.f = num(o.f, 0, 63) | 0; p.at = performance.now();
       p.racing = num(o.r, 0, 1e6); p.dead = false;
     } else if (o.t === 'x') {
       p.d = num(o.d, 0, 1e6); p.racing = num(o.r, 0, 1e6); p.dead = true; this.cb.onChange();
@@ -142,10 +142,12 @@ export class Room {
   }
   begin(seed) {
     this.seed = seed;
-    for (const p of this.players.values()) { p.d = 0; p.dead = false; p.at = 0; p.moved = Date.now(); p.y = 0; p.lane = 0; p.slide = false; }
+    for (const p of this.players.values()) { p.d = 0; p.dead = false; p.at = 0; p.moved = Date.now(); p.y = 0; p.lane = 0; p.f = 0; }
     this.me.racing = this.round; this.inRace = new Set([...this.players.keys()]);
     this.cb.onStart(seed);
   }
+  dress(skin) { this.me.skin = skin; this.hello(); }
+  alive() { return this.racers().filter(p => !p.me && !p.dead); }
   start() {
     if (!this.me.host) return;
     this.round++; this.startedAt = Date.now();
@@ -155,11 +157,12 @@ export class Room {
   }
   pos(s) {
     const m = this.me; m.d = s.d;
-    this.send({ t: 'p', r: this.round, d: +s.d.toFixed(1), l: +s.lane.toFixed(2), y: +s.y.toFixed(1), z: s.slide ? 1 : 0 });
+    this.send({ t: 'p', r: this.round, d: +s.d.toFixed(1), l: +s.lane.toFixed(2), y: +s.y.toFixed(1), f: s.f });
   }
-  died(d) { this.me.d = d; this.me.dead = true; this.send({ t: 'x', r: this.round, d: Math.round(d) }); this.cb.onChange(); }
+  died(d) { d = +d.toFixed(1); this.me.d = d; this.me.dead = true; this.send({ t: 'x', r: this.round, d }); this.cb.onChange(); }
   sweep() {
-    let ch = false;
+    let ch = false; const now = Date.now(), gap = now - (this.swept || now); this.swept = now;
+    if (gap > 4000) for (const p of this.players.values()) { p.seen += gap; p.moved += gap; } // this phone was asleep, not theirs
     for (const p of this.players.values()) if (!p.me && !p.dead && Date.now() - p.moved > 12000) { p.dead = true; ch = true; } // frozen phone counts as out
     for (const p of [...this.players.values()]) if (!p.me && Date.now() - p.seen > 9000) { this.players.delete(p.id); ch = true; }
     if (ch) { this.elect(); this.cb.onChange(); }
@@ -168,7 +171,7 @@ export class Room {
     const all = [...this.players.values()];
     if (!all.some(p => p.host) && all.every(p => p.me || this.id < p.id)) { this.me.host = true; this.startedAt = 0; this.hello(); }
   }
-  racers() { return [...this.players.values()].filter(p => this.inRace && this.inRace.has(p.id)).sort((a, b) => b.d - a.d); }
+  racers() { return [...this.players.values()].filter(p => this.inRace && this.inRace.has(p.id)).sort((a, b) => b.d - a.d || (a.id < b.id ? -1 : 1)); }
   finished() { return this.racers().every(p => p.dead); }
   leave() { if (this.left) return; this.send({ t: 'bye' }); this.left = true; clearInterval(this.beat); const m = this.m; if (m) setTimeout(() => m.close(), 150); }
 }

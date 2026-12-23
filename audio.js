@@ -1,5 +1,6 @@
 // All sound is synthesised, so there is nothing to download.
-let C, out, mus, on = true, timer, step = 0, next = 0;
+let C, out, mus, on = true, timer, step = 0, next = 0, tempo = 1;
+export function setTempo(v) { tempo = v; }
 export function setSound(v) { on = v; if (out) out.gain.value = v ? .5 : 0; }
 export function wake() {
   if (!C) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; C = new A(); out = C.createGain(); out.gain.value = on ? .5 : 0; out.connect(C.destination); mus = C.createGain(); mus.gain.value = .3; mus.connect(out); }
@@ -18,6 +19,10 @@ export function sfx(n) {
   else if (n === 'crash') { noise(t, .45, .8, 300); tone(200, t, .5, 'sawtooth', .3, 45); }
   else if (n === 'power') [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * .06, .18, 'triangle', .3));
   else if (n === 'shieldbreak') { noise(t, .25, .6, 1400); tone(420, t, .25, 'square', .16, 140); }
+  else if (n === 'board') { noise(t, .3, .35, 700); [392, 523, 784].forEach((f, i) => tone(f, t + i * .05, .16, 'square', .1)); }
+  else if (n === 'boardbreak') { noise(t, .3, .7, 900); [500, 340, 220].forEach((f, i) => tone(f, t + i * .06, .14, 'square', .14)); }
+  else if (n === 'boardend') tone(420, t, .25, 'triangle', .2, 260);
+  else if (n === 'level') [587, 784, 988, 1175].forEach((f, i) => tone(f, t + i * .07, .2, 'triangle', .26));
   else if (n === 'tick') tone(520, t, .12, 'triangle', .35); else if (n === 'go') tone(1040, t, .3, 'triangle', .4);
   else if (n === 'tap') tone(480, t, .06, 'triangle', .22, 640);
 }
@@ -27,5 +32,5 @@ export function music(play) {
   clearInterval(timer); if (!play || !C) return; next = C.currentTime + .05; step = 0;
   timer = setInterval(() => { if (C.state !== 'running') return; if (next < C.currentTime - .3) next = C.currentTime + .05;
     while (next < C.currentTime + .2) { const i = step % 32, n = LEAD[i], f = 392; if (n >= 0) { const h = f * 2 ** (S[n] / 12); tone(h, next, .3, 'sine', .5, 0, mus); tone(h * 4, next, .07, 'sine', .14, 0, mus); }
-      if (i % 4 === 0) tone(98 * 2 ** (BASS[(step >> 2) % 8] / 12), next, .26, 'triangle', .75, 0, mus); if (i % 4 === 2) tone(190, next, .05, 'square', .1, 90, mus); step++; next += .135; } }, 60);
+      if (i % 4 === 0) tone(98 * 2 ** (BASS[(step >> 2) % 8] / 12), next, .26, 'triangle', .75, 0, mus); if (i % 4 === 2) tone(190, next, .05, 'square', .1, 90, mus); step++; next += .135 / tempo; } }, 60);
 }

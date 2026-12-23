@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Kancil Dash</title>
-<meta name="description" content="Swipe, jump and slide through kampung, pasar malam and city. Play offline or race friends online.">
+<meta name="description" content="40 characters, a skateboard and five worlds. Play offline or race friends online.">
 <meta property="og:title" content="Kancil Dash">
 <meta property="og:description" content="Race me! Free in the browser on Android and iPhone.">
 <meta name="theme-color" content="#1d5c63">
@@ -80,12 +80,33 @@ input:focus{outline:0;border-color:var(--teal)}
 #menu{align-items:flex-start;padding-left:max(6vw,24px)}#menu h1{font-size:min(20vh,110px)}#menu .stack,#menu .bar{max-width:350px}#menu .skins{width:350px}
 }
 @media (orientation:landscape) and (max-height:480px){.btn{min-height:44px;font-size:18px;padding:6px 14px}.btn.go{min-height:50px;font-size:24px}.stack{gap:9px}.screen{padding-top:10px;padding-bottom:12px}.card{max-width:560px;padding:16px}.ico{width:44px;height:44px}#menu h1{font-size:15vh}#note{display:none}}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 58%,rgba(24,8,30,.34))}
+#ride{position:absolute;left:18px;bottom:calc(env(safe-area-inset-bottom) + 22px);width:68px;height:68px;border-radius:50%;padding:5px;background:conic-gradient(var(--sun) calc(var(--p,1)*360deg),rgba(40,16,12,.62) 0);touch-action:none}
+#ride span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--cream)}#ride svg{width:40px;height:40px}
+#ride.wait span{background:#c9b79a}#ride.wait svg{opacity:.45}#ride.on{background:conic-gradient(#5ad1c4 calc(var(--p,1)*360deg),rgba(40,16,12,.62) 0)}
+#watch{position:absolute;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 18px);max-width:440px;margin:auto;display:flex;align-items:center;gap:10px;background:rgba(40,16,12,.78);color:var(--cream);border-radius:22px;padding:10px}
+#watch>div{flex:1;min-width:0;text-align:center}#watch small{display:block;font-size:12px;opacity:.85}#watch b{display:block;font-size:21px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#watch .ico{background:rgba(255,245,223,.16)}#wl{background:var(--cream);color:var(--ink);border-radius:14px;min-height:44px;padding:0 14px}
+.av{width:34px;height:34px;border-radius:50%;flex:none;background:#bfe0d4 url(thumbs.webp) no-repeat;background-size:800% 500%}
+#pick{justify-content:flex-end;padding:0}
+.sheet{width:100%;max-width:620px;height:60%;background:var(--cream);border-radius:26px 26px 0 0;display:flex;flex-direction:column;padding:14px 14px calc(env(safe-area-inset-bottom) + 14px);gap:10px}
+.sh{display:flex;align-items:center;justify-content:space-between;gap:10px}.sh h2{font-size:26px}.sh .pill{background:var(--ink)}.sh .ico{width:44px;height:44px;background:#f0dcb2;color:var(--ink)}
+.tabs{display:flex;gap:7px}.tabs button{flex:1;min-height:40px;border-radius:13px;background:#f6e4bf;font-size:14px}.tabs button[aria-pressed=true]{background:var(--teal);color:#fff}
+#grid{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));grid-auto-rows:max-content;gap:8px;padding:3px;touch-action:pan-y}
+#grid button{position:relative;border-radius:16px;background:#fff;padding:3px 3px 7px;font-size:12px;line-height:1.15;border:3px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px}
+#grid button[aria-pressed=true]{border-color:var(--sun);background:#fff8e2}
+#grid i{display:block;width:100%;aspect-ratio:1;border-radius:12px;background:url(thumbs.webp) no-repeat;background-size:800% 500%}
+#grid .no:not([aria-pressed=true])>i{filter:grayscale(.35) opacity(.78)}#grid em{font-style:normal;font-size:12px;color:#7a5a1c;display:flex;align-items:center;gap:4px}#grid .cu{width:12px;height:12px;border-width:2px}
+.sheet .btn{min-height:54px;flex:none;font-size:21px}
+.watching .pill{visibility:hidden}
+#stage{pointer-events:none;flex:1}
+@media (orientation:landscape) and (min-width:620px){#pick{align-items:flex-start;justify-content:center;padding:14px}.sheet{width:56%;height:100%;border-radius:26px}#stage{display:none}}
 </style>
 </head>
 <body class="loading">
 <canvas id="c" aria-label="Kancil Dash game"></canvas>
 
-<div id="tags"></div>
+<div id="vig"></div><div id="tags"></div>
 <div class="screen" id="hud" hidden>
   <div class="bar">
     <div><div id="score" class="d">0</div><div id="power"></div></div>
@@ -95,6 +116,8 @@ input:focus{outline:0;border-color:var(--teal)}
       <ol id="rank"></ol>
     </div>
   </div>
+  <button id="ride" aria-label="Skateboard"><span><svg viewBox="0 0 40 40" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15q3 6 8 6h16q5 0 8-6" stroke="#d6352f" stroke-width="5"/><circle cx="13" cy="29" r="4" fill="#3a1a14"/><circle cx="27" cy="29" r="4" fill="#3a1a14"/></svg></span></button>
+  <div id="watch" hidden><button class="ico" id="wp" aria-label="Previous player"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div><small id="wi"></small><b class="d" id="wn"></b></div><button class="ico" id="wx" aria-label="Next player"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button id="wl">Leave</button></div>
 </div>
 <div id="big" class="d" hidden></div>
 
@@ -104,12 +127,16 @@ input:focus{outline:0;border-color:var(--teal)}
   <h1 class="d" style="margin-top:14px">Kancil<b>Dash</b></h1>
   <div class="grow"></div>
   <div class="skins"><button class="ico" id="skL" aria-label="Previous look"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div><div class="d" id="skN"></div><button class="pill" id="skB" style="margin-top:4px"></button></div>
+    <div><div class="d" id="skN"></div><button class="pill" id="skB" style="margin-top:4px;min-height:36px"></button></div>
     <button class="ico" id="skR" aria-label="Next look"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
   <div class="stack" style="margin-top:14px"><button class="btn go" id="play">Loading…</button>
     <div class="pair"><button class="btn" id="online">Race online</button><button class="btn" id="turns">Same phone</button></div>
     <button class="btn" id="install" style="min-height:44px;font-size:17px" hidden>Add to Home Screen</button><p id="note"></p></div>
 </div>
+
+<div class="screen" id="pick" hidden><div id="stage"></div><div class="sheet">
+  <div class="sh"><h2 class="d">Characters</h2><span class="pill"><i class="cu"></i><span id="bank2">0</span></span><button class="ico" id="pkX" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="tabs" id="tabs"></div><div id="grid"></div><button class="btn go" id="pkB"></button></div></div>
 
 <div class="screen scrim" id="friends" hidden><div class="card">
   <h2 class="d">Race online</h2><p class="sub">Up to 6 phones, any mix of Android and iPhone. Same course for everyone; whoever runs furthest wins.</p>
@@ -121,7 +148,7 @@ input:focus{outline:0;border-color:var(--teal)}
 <div class="screen scrim" id="lobby" hidden><div class="card">
   <p class="sub" style="text-align:center">Room code</p><div class="roomcode d" id="rc"></div>
   <button class="btn" id="share">Send invite link</button><ul class="list" id="plist"></ul>
-  <button class="btn go" id="begin">Start race</button><p class="sub" id="lmsg" style="text-align:center"></p><button class="btn" id="leave">Leave room</button></div></div>
+  <button class="btn" id="dress">Change character</button><button class="btn go" id="begin">Start race</button><p class="sub" id="lmsg" style="text-align:center"></p><button class="btn" id="leave">Leave room</button></div></div>
 
 <div class="screen scrim" id="turnset" hidden><div class="card">
   <h2 class="d">Same phone</h2><p class="sub">Take turns on the exact same course. Works with no internet.</p>

@@ -1,9 +1,11 @@
 // Course generator + player physics. No drawing here, so every phone gets the same course from the same seed.
-export const LANE = 2.3, ROOF = 2.4, RAMP = 4.5, VIEW = 125, ZONE = 520;
+export const LANE = 2.3, ROOF = 2.4, RAMP = 4.5, VIEW = 125, ZONE = 420;
 export function rng(a) {
   return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
-export const speedAt = d => 13.5 + 15.5 * (1 - Math.exp(-d / 2300));
+// starts brisk, climbs fast, and never quite stops climbing
+export const speedAt = d => 15 + 19 * (1 - Math.exp(-d / 1100)) + Math.min(6, d / 1500);
+export const BOARD_TIME = 20, BOARD_WAIT = 25;
 const G = 36, JUMP = 12;
 export const POWERS = ['magnet', 'shield', 'double', 'wau'];
 export const POWER_TIME = { magnet: 10, shield: 20, double: 12, wau: 6 };
@@ -15,37 +17,44 @@ export class Run {
     this.slide = 0; this.buf = 0; this.grounded = true; this.inv = 0; this.wobble = 0;
     this.time = 0; this.coins = 0; this.score = 0; this.dead = false; this.pw = {};
     this.obs = []; this.items = []; this.rows = [];
+    this.board = 0; this.wait = 0; this.level = 1;
     this.gen = 45; this.safe = 0; this.busy = [0, 0, 0]; this.lastPower = 60;
   }
   get v() { return speedAt(this.d); }
-  start(o) { return o.move ? o.d + 0.35 * Math.min(o.d - this.d, 70) : o.d; }
+  start(o) { return o.move ? o.d + o.move * Math.min(o.d - this.d, 70) : o.d; }
   fill() { while (this.gen < this.d + VIEW + 40) this.row(); }
   row() {
-    const R = this.R, d = this.gen, v = speedAt(d), hard = Math.min(1, d / 1800);
+    const R = this.R, d = this.gen, v = speedAt(d), hard = Math.min(1, d / 1400);
     this.safe = Math.max(-1, Math.min(1, this.safe + Math.floor(R() * 3) - 1));
-    let len = 1; const kinds = [];
+    let len = 1, pat = ''; const kinds = [];
+    const pr = R(), pk = R();
+    if (d > 220 && pr < .3 && !this.busy.some(b => b > d)) pat = pk < .26 ? 'jump' : pk < .5 ? 'slide' : pk < .8 ? 'alley' : 'rush';
     for (let l = -1; l <= 1; l++) {
       const r = R(), r2 = R(), r3 = R(); let k = 'none';
-      if (this.busy[l + 1] > d) k = 'none';
+      if (pat === 'jump') k = 'low'; else if (pat === 'slide') k = 'high'; else if (pat === 'alley') k = l === this.safe ? 'none' : 'truck'; else if (pat === 'rush') k = 'none';
+      else if (this.busy[l + 1] > d) k = 'none';
       else if (l === this.safe) k = r < .3 ? 'none' : r < .56 ? 'low' : r < .8 ? 'high' : 'ramp';
-      else k = r < .16 - .1 * hard ? 'none' : r < .34 ? 'low' : r < .48 ? 'high' : r < .86 - .16 * hard ? 'truck' : (hard > .15 ? 'move' : 'truck');
+      else k = r < .16 - .1 * hard ? 'none' : r < .34 ? 'low' : r < .48 ? 'high' : r < .86 - .26 * hard ? 'truck' : (hard > .1 ? 'move' : 'truck');
       kinds.push(k);
       if (k === 'none') continue;
-      const o = { k, l, d, len: 0, skin: Math.floor(r3 * 3) };
+      const o = { k, l, d, len: 0, skin: Math.floor(r3 * (k === 'high' ? 3 : 4)) };
+      if (k === 'low' && o.skin === 3) { if (hard > .2 && !pat) o.roll = r2 < .5 ? -1 : 1; else o.skin = 0; }
       if (k === 'truck' || k === 'ramp' || k === 'move') {
-        o.len = r2 < .5 ? 9 : 14; o.move = k === 'move'; o.ramp = k === 'ramp';
+        o.len = pat === 'alley' || r2 >= .5 ? 14 : 9; o.move = k === 'move' ? .35 + .3 * hard : 0; o.ramp = k === 'ramp';
         len = Math.max(len, o.len + (o.ramp ? RAMP : 0));
-        if (o.move) this.busy[l + 1] = d + o.len + 26;
+        if (o.move) this.busy[l + 1] = d + o.len + 70 * o.move + 2;
       }
       this.obs.push(o);
     }
-    const sk = kinds[this.safe + 1], gap = v * (1.3 - .3 * hard);
+    const sk = kinds[this.safe + 1], gap = v * (pat === 'rush' ? 1.5 : 1.22 - .32 * hard - .1 * Math.min(1, d / 5000));
     this.rows.push({ d, l: this.safe, k: sk, len });
-    if (R() < .8) {
+    const zig = R();
+    if (pat === 'rush') { let l = this.safe; for (let i = 0; i < 18; i++) { if (i % 6 === 5) l = l === 0 ? (zig < .5 ? -1 : 1) : 0; this.items.push({ k: 'coin', l, d: d - 4 + i * Math.max(1.9, v * .075), y: .6 }); } this.safe = l; }
+    if (R() < .85 && pat !== 'rush') {
       const add = (dd, y) => this.items.push({ k: 'coin', l: this.safe, d: dd, y });
       if (sk === 'low') for (let i = -2; i <= 2; i++) { const t = .333 + i * .13; add(d + i * .13 * v, .7 + JUMP * t - G / 2 * t * t); }
       else if (sk === 'ramp') for (let i = 0; i < 5; i++) add(d + RAMP + .8 + i * 1.9, ROOF + .7);
-      else for (let i = 0; i < 6; i++) add(d - 3 + i * 2, .6);
+      else for (let i = 0; i < (pat === 'alley' ? 8 : 6); i++) add(d - 3 + i * 2, .6);
     }
     const p = R(), which = R();
     if (d - this.lastPower > 170 && p < .3) { this.lastPower = d; this.items.push({ k: POWERS[Math.floor(which * 4)], l: this.safe, d: d + len + gap * .5, y: 1 }); }
@@ -55,6 +64,14 @@ export class Run {
   shift(s) { if (this.dead) return; const n = this.lane + s; if (n < -1 || n > 1) return; this.prev = this.lane; this.lane = n; this.on('swish'); }
   up() { if (this.dead) return; this.buf = .16; }
   down() { if (this.dead || this.pw.wau) return; if (!this.grounded) this.vy = -26; this.slide = .62; this.on('slide'); }
+  // double tap: hop on the skateboard. It takes one crash for you, then needs a rest.
+  ride() { if (this.dead || this.board > 0 || this.wait > 0 || this.pw.wau) return false; this.board = BOARD_TIME; this.on('board'); return true; }
+  drop() { this.board = 0; this.wait = BOARD_WAIT; }
+  save() {
+    if (this.board > 0) { this.drop(); this.inv = 1.6; this.on('boardbreak'); return true; }
+    if (this.pw.shield) { delete this.pw.shield; this.inv = 1.6; this.on('shieldbreak'); return true; }
+    return false;
+  }
   // height of whatever is under the player
   floor() {
     let h = 0;
@@ -69,13 +86,13 @@ export class Run {
   }
   hit(o) {
     if (this.inv > 0) return;
-    if (this.pw.shield) { delete this.pw.shield; this.inv = 1.6; this.on('shieldbreak'); return; }
+    if (this.save()) return;
     this.dead = true; this.on('crash', o);
   }
   bump() {
     if (this.inv > 0) return;
     this.lane = this.prev; this.on('bump');
-    if (this.wobble > 0) { if (this.pw.shield) { delete this.pw.shield; this.inv = 1.6; this.on('shieldbreak'); } else { this.dead = true; this.on('crash'); } }
+    if (this.wobble > 0) { if (!this.save()) { this.dead = true; this.on('crash'); } }
     else { this.wobble = 5; this.inv = Math.max(this.inv, .25); }
   }
   revive() { this.dead = false; this.inv = 2.5; this.wobble = 0; this.y = Math.max(this.y, 0); this.obs = this.obs.filter(o => o.d > this.d + 45 || o.d + o.len + RAMP < this.d); }
@@ -84,9 +101,11 @@ export class Run {
     this.fill();
     this.time += dt; const v = this.v, was = this.d;
     this.d += v * dt; this.score += v * dt * (this.pw.double ? 2 : 1);
+    if (this.board > 0 && (this.board -= dt) <= 0) { this.drop(); this.on('boardend'); } else if (this.wait > 0) this.wait = Math.max(0, this.wait - dt);
+    const lv = 1 + Math.floor(this.d / ZONE); if (lv > this.level) { this.level = lv; this.on('level', lv); }
     for (const k of ['inv', 'wobble', 'slide', 'buf']) this[k] = Math.max(0, this[k] - dt);
     for (const k in this.pw) if ((this.pw[k] -= dt) <= 0) { delete this.pw[k]; if (k === 'wau') this.inv = Math.max(this.inv, 1.8); this.on('powerend', k); }
-    const tx = this.lane * LANE, mx = LANE / .15 * dt;
+    const tx = this.lane * LANE, mx = LANE / (.15 - .04 * Math.min(1, this.d / 2500)) * dt;
     this.x += Math.max(-mx, Math.min(mx, tx - this.x));
     if (this.pw.wau) { this.y += (6.4 - this.y) * Math.min(1, dt * 5); this.vy = 0; this.grounded = false; }
     else {
@@ -141,4 +160,14 @@ export class Run {
       }
     }
   }
+
+  // spectators: move this course to where another player is, without playing it
+  follow(p) {
+    this.d = p.d; this.x = p.x; this.y = p.y; this.lane = Math.round(p.x / LANE); const f = p.f | 0;
+    this.slide = f & 1 ? 1 : 0; this.grounded = !(f & 2); this.board = f & 4 ? 1 : 0; this.pw = {}; if (f & 8) this.pw.shield = 1; if (f & 16) this.pw.wau = 1; this.inv = f & 32 ? 1 : 0;
+    this.fill(); this.time = 9;
+    this.obs = this.obs.filter(o => o.d > this.d - 45);
+    this.items = this.items.filter(i => i.d > this.d - 6 && !(Math.abs(i.d - this.d) < 1.2 && Math.abs(i.l * LANE - this.x) < 1.2 && Math.abs(i.y - this.y - .7) < 1.5));
+  }
+  flags() { return (this.slide > 0 ? 1 : 0) | (this.grounded ? 0 : 2) | (this.board > 0 ? 4 : 0) | (this.pw.shield ? 8 : 0) | (this.pw.wau ? 16 : 0) | (this.inv > 0 ? 32 : 0); }
 }
