@@ -22,6 +22,7 @@
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#1d5c63;color:var(--ink);font:600 16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 [hidden]{display:none!important}
+.loading button{pointer-events:none}.loading #menu .btn,.loading .skins{opacity:.45}
 .d{font-family:Bagel,ui-rounded,system-ui,sans-serif;font-weight:400}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 18px);pointer-events:none}
 .screen>*{pointer-events:auto}
@@ -81,7 +82,7 @@ input:focus{outline:0;border-color:var(--teal)}
 @media (orientation:landscape) and (max-height:480px){.btn{min-height:44px;font-size:18px;padding:6px 14px}.btn.go{min-height:50px;font-size:24px}.stack{gap:9px}.screen{padding-top:10px;padding-bottom:12px}.card{max-width:560px;padding:16px}.ico{width:44px;height:44px}#menu h1{font-size:15vh}#note{display:none}}
 </style>
 </head>
-<body>
+<body class="loading">
 <canvas id="c" aria-label="Kancil Dash game"></canvas>
 
 <div id="tags"></div>
@@ -105,7 +106,7 @@ input:focus{outline:0;border-color:var(--teal)}
   <div class="skins"><button class="ico" id="skL" aria-label="Previous look"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div><div class="d" id="skN"></div><button class="pill" id="skB" style="margin-top:4px"></button></div>
     <button class="ico" id="skR" aria-label="Next look"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
-  <div class="stack" style="margin-top:14px"><button class="btn go" id="play">Play</button>
+  <div class="stack" style="margin-top:14px"><button class="btn go" id="play">Loading…</button>
     <div class="pair"><button class="btn" id="online">Race online</button><button class="btn" id="turns">Same phone</button></div>
     <button class="btn" id="install" style="min-height:44px;font-size:17px" hidden>Add to Home Screen</button><p id="note"></p></div>
 </div>
@@ -135,6 +136,7 @@ input:focus{outline:0;border-color:var(--teal)}
   <h2 class="d" id="oT"></h2><div class="stat d" id="oS"></div><p id="oI"></p><ul class="list" id="oL"></ul>
   <button class="btn" id="revive"></button><button class="btn go" id="again">Run again</button><button class="btn" id="home">Menu</button></div></div>
 
-<script type="module" src="main.js"></script>
+<script>addEventListener('error',bad);addEventListener('unhandledrejection',bad);function bad(){if(!document.body.classList.contains('loading'))return;document.getElementById('play').textContent="Can't start";document.getElementById('note').textContent='This browser has 3D graphics turned off or is too old. Update it, or open this link in Chrome or Safari.'}</script>
+<script type="module" src="main.js" onerror="bad()"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>
 </body></html>

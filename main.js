@@ -66,7 +66,7 @@ function ended() {
 function results() {
   if (!room || state !== 'over' || $('over').hidden) return;
   const r = room.racers(), done = room.finished(), L = $('oL'); L.replaceChildren();
-  $('oT').textContent = done ? (r[0].me ? 'You win!' : r[0].name + ' wins!') : 'You are out'; $('oS').textContent = Math.floor(run.d) + ' m'; $('oI').textContent = done ? 'Final result' : 'Still running below. Hang on for the result.';
+  $('oT').textContent = done ? (r[0].me ? 'You win!' : r[0].name + ' wins!') : 'You are out'; $('oS').textContent = Math.floor(run.d) + ' m'; $('oI').textContent = done ? 'Final result' : 'Others are still running. Hang on for the result.';
   r.forEach((p, i) => L.append(row(i + 1 + '. ' + p.name + (p.me ? ' (you)' : ''), Math.floor(p.d) + ' m' + (p.dead ? '' : ' …'), { cls: i || !done ? '' : 'top', dot: (SKINS[p.skin] || SKINS[0]).coat })));
   $('again').textContent = done ? (room.me.host ? 'Race again' : 'Back to room') : 'Waiting…'; $('again').disabled = !done; $('home').textContent = 'Leave room';
 }
@@ -157,7 +157,7 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.kd = { tick, wo
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone, ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let prompt = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $('install').hidden = false; });
 if (ios && !standalone) $('install').hidden = false;
-$('install').onclick = async () => { if (prompt) { prompt.prompt(); await prompt.userChoice; prompt = null; $('install').hidden = true; } else $('note').textContent = 'In Safari, tap Share, then Add to Home Screen.'; };
+$('install').onclick = async () => { if (prompt) { prompt.prompt(); await prompt.userChoice; prompt = null; $('install').hidden = true; } else $('note').textContent = ios ? 'In Safari, tap Share, then Add to Home Screen.' : 'Open your browser menu, then tap Install or Add to Home screen.'; };
 if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(() => { $('note').textContent = 'Saved on this phone. Solo and Same phone work offline.'; });
-menu(); if (P.get('room')) { $('code').value = cleanCode(P.get('room')); show('friends'); history.replaceState(null, '', location.pathname + (P.get('broker') ? '?broker=' + encodeURIComponent(P.get('broker')) : '')); }
+menu(); document.body.classList.remove('loading'); $('play').textContent = 'Play'; if (P.get('room')) { $('code').value = cleanCode(P.get('room')); show('friends'); history.replaceState(null, '', location.pathname + (P.get('broker') ? '?broker=' + encodeURIComponent(P.get('broker')) : '')); }
 if (!P.has('still')) requestAnimationFrame(frame);

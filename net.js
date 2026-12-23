@@ -134,7 +134,7 @@ export class Room {
     } else if (o.t === 'go' && p.host) {
       if (num(o.R, 0, 1e6) > this.round) { this.round = num(o.R, 0, 1e6); this.begin(num(o.S, 1, 4294967295)); }
     } else if (o.t === 'p') {
-      p.d = num(o.d, 0, 1e6); p.lane = num(o.l, -1, 1); p.y = num(o.y, 0, 9); p.slide = !!o.z; p.at = performance.now();
+      const nd = num(o.d, 0, 1e6); if (nd > p.d + .5) p.moved = Date.now(); p.d = nd; p.lane = num(o.l, -1, 1); p.y = num(o.y, 0, 9); p.slide = !!o.z; p.at = performance.now();
       p.racing = num(o.r, 0, 1e6); p.dead = false;
     } else if (o.t === 'x') {
       p.d = num(o.d, 0, 1e6); p.racing = num(o.r, 0, 1e6); p.dead = true; this.cb.onChange();
@@ -142,7 +142,7 @@ export class Room {
   }
   begin(seed) {
     this.seed = seed;
-    for (const p of this.players.values()) { p.d = 0; p.dead = false; p.at = 0; p.y = 0; p.lane = 0; p.slide = false; }
+    for (const p of this.players.values()) { p.d = 0; p.dead = false; p.at = 0; p.moved = Date.now(); p.y = 0; p.lane = 0; p.slide = false; }
     this.me.racing = this.round; this.inRace = new Set([...this.players.keys()]);
     this.cb.onStart(seed);
   }
@@ -160,6 +160,7 @@ export class Room {
   died(d) { this.me.d = d; this.me.dead = true; this.send({ t: 'x', r: this.round, d: Math.round(d) }); this.cb.onChange(); }
   sweep() {
     let ch = false;
+    for (const p of this.players.values()) if (!p.me && !p.dead && Date.now() - p.moved > 12000) { p.dead = true; ch = true; } // frozen phone counts as out
     for (const p of [...this.players.values()]) if (!p.me && Date.now() - p.seen > 9000) { this.players.delete(p.id); ch = true; }
     if (ch) { this.elect(); this.cb.onChange(); }
   }
