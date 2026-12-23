@@ -30,8 +30,8 @@ function menu() {
 const skin = n => { do look = (look + n + SKINS.length) % SKINS.length; while (!save.own.includes(look)); save.skin = look; keep(); world.setSkin(look); sfx('tap'); menu(); };
 $('skL').onclick = () => skin(-1); $('skR').onclick = () => skin(1);
 // arrows flip through the characters you own; the button opens all of them
-const sprite = (e, i) => { e.style.backgroundPosition = (i % 8) / 7 * 100 + '% ' + Math.floor(i / 8) / 9 * 100 + '%'; return e; };
-let tab = 'All', back = 'menu'; const TABS = ['All', 'Animals', 'Football', 'Idols', 'Chefs', 'People', 'Fantasy'];
+const sprite = (e, i) => { e.style.backgroundPosition = (i % 8) / 7 * 100 + '% ' + Math.floor(i / 8) / 10 * 100 + '%'; return e; };
+let tab = 'All', back = 'menu'; const TABS = ['All', 'Geng', 'Animals', 'Football', 'Idols', 'Chefs', 'People', 'Fantasy'];
 function openPick(from) { back = from; look = save.skin; show('pick'); world.pick = .25; tabsUI(); grid(true); }
 function tabsUI() { $('tabs').replaceChildren(...TABS.map(t => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; sfx('tap'); tabsUI(); grid(true); }; return b; })); const c = $('tabs').querySelector('[aria-pressed=true]'); $('tabs').scrollLeft = c.offsetLeft - $('tabs').offsetLeft - 90; }
 function grid(build) {
