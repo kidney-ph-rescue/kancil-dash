@@ -1,0 +1,173 @@
+// Tiny MQTT-over-WebSocket client + room logic. No library, no account needed.
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const enc = new TextEncoder(), dec = new TextDecoder();
+export const MAX_PLAYERS = 6;
+
+function packet(type, body) {
+  const len = []; let n = body.length;
+  do { let b = n % 128; n = n >> 7; if (n) b |= 128; len.push(b); } while (n);
+  return new Uint8Array([type, ...len, ...body]);
+}
+const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+
+class Mqtt {
+  constructor(url) { this.url = url; this.buf = new Uint8Array(0); }
+  open(topic, onMsg, onClose) {
+    return new Promise((ok, fail) => {
+      let done = false;
+      const bad = () => { if (!done) { done = true; clearTimeout(t); this.close(); fail(new Error('connect')); } };
+      const t = setTimeout(bad, 7000);
+      let ws;
+      try { ws = this.ws = new WebSocket(this.url, 'mqtt'); } catch (e) { return bad(); }
+      ws.binaryType = 'arraybuffer';
+      ws.onopen = () => ws.send(packet(0x10, [...str('MQTT'), 4, 2, 0, 30, ...str('kd' + Math.random().toString(36).slice(2, 14))]));
+      ws.onerror = bad;
+      ws.onclose = () => { clearInterval(this.ping); if (!done) bad(); else if (!this.closed) onClose(); };
+      ws.onmessage = e => {
+        const a = new Uint8Array(e.data), j = new Uint8Array(this.buf.length + a.length);
+        j.set(this.buf); j.set(a, this.buf.length); this.buf = j;
+        for (;;) {
+          let i = 1, mul = 1, len = 0, b;
+          do { if (i >= this.buf.length) return; b = this.buf[i++]; len += (b & 127) * mul; mul *= 128; } while (b & 128);
+          if (this.buf.length < i + len) return;
+          const type = this.buf[0] >> 4, body = this.buf.slice(i, i + len);
+          this.buf = this.buf.slice(i + len);
+          if (type === 2) { if (body[1]) return bad(); ws.send(packet(0x82, [0, 1, ...str(topic), 0])); }
+          else if (type === 9) {
+            if (done) continue;
+            done = true; clearTimeout(t);
+            this.ping = setInterval(() => ws.readyState === 1 && ws.send(new Uint8Array([0xc0, 0])), 20000);
+            ok();
+          } else if (type === 3) {
+            const tl = body[0] << 8 | body[1];
+            onMsg(dec.decode(body.slice(2, 2 + tl)), dec.decode(body.slice(2 + tl)));
+          }
+        }
+      };
+    });
+  }
+  send(topic, text) { if (this.ws && this.ws.readyState === 1) this.ws.send(packet(0x30, [...str(topic), ...enc.encode(text)])); }
+  close() { this.closed = true; clearInterval(this.ping); try { this.ws && this.ws.close(); } catch (e) {} }
+}
+
+const num = (v, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo; };
+export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12) || 'Player';
+
+// Everyone in a room listens to every other player directly; the host only decides when a race starts.
+export class Room {
+  constructor({ name, skin, brokers, onChange, onStart, onLost }) {
+    this.brokers = brokers || BROKERS;
+    this.id = Math.random().toString(36).slice(2, 10);
+    this.me = { id: this.id, name: cleanName(name), skin, me: true, host: false, d: 0, lane: 0, y: 0, dead: true, racing: 0 };
+    this.players = new Map([[this.id, this.me]]);
+    this.round = 0; this.cb = { onChange, onStart, onLost };
+  }
+  async create() {
+    const start = Math.floor(Math.random() * ABC.length);
+    for (let k = 0; k < this.brokers.length; k++) {
+      let i = Math.floor(start / this.brokers.length) * this.brokers.length + k;
+      if (i >= ABC.length) i = k;
+      let code = ABC[i];
+      while (code.length < 5) code += ABC[Math.floor(Math.random() * ABC.length)];
+      try { await this.connect(code); this.me.host = true; this.hello(); return code; } catch (e) {}
+    }
+    throw new Error('Could not reach the game server. Check your internet and try again.');
+  }
+  async join(code) {
+    code = cleanCode(code);
+    if (code.length !== 5 || ABC.indexOf(code[0]) < 0) throw new Error('A room code has 5 letters or numbers.');
+    try { await this.connect(code); } catch (e) { throw new Error('Could not reach the game server. Check your internet and try again.'); }
+    this.hello(true);
+    for (let i = 0; i < 25 && this.players.size < 2; i++) await new Promise(r => setTimeout(r, 200));
+    if (this.players.size < 2) { this.leave(); throw new Error('No room found with that code. Ask your friend to keep the room open.'); }
+    if (this.players.size > MAX_PLAYERS) { this.leave(); throw new Error('That room is full (' + MAX_PLAYERS + ' players).'); }
+    return code;
+  }
+  async connect(code) {
+    this.code = code; this.base = 'kancildash/v1/' + code + '/';
+    const url = this.brokers[ABC.indexOf(code[0]) % this.brokers.length];
+    const m = new Mqtt(url);
+    await m.open(this.base + '+', (t, x) => this.recv(t, x), () => this.reconnect());
+    this.m = m;
+    clearInterval(this.beat);
+    this.beat = setInterval(() => { this.hello(); this.sweep(); }, 1500);
+  }
+  async reconnect() {
+    for (let i = 0; i < 4 && !this.left; i++) {
+      try { await this.connect(this.code); if (this.left) this.m.close(); return; } catch (e) { await new Promise(r => setTimeout(r, 1000)); }
+    }
+    if (!this.left) { this.leave(); this.cb.onLost(); }
+  }
+  send(o) { if (this.m) this.m.send(this.base + this.id, JSON.stringify(o)); }
+  hello(ask) {
+    const p = this.me, o = { t: 'hi', n: p.name, s: p.skin, h: p.host ? 1 : 0, r: p.racing, d: Math.round(p.d), x: p.dead ? 1 : 0 };
+    if (ask) o.q = 1;
+    if (p.host && this.seed) { o.R = this.round; o.S = this.seed; o.A = Date.now() - this.startedAt; }
+    this.send(o);
+  }
+  recv(topic, text) {
+    const id = topic.slice(this.base.length);
+    if (id === this.id || !/^[a-z0-9]{1,12}$/.test(id) || text.length > 400 || this.left) return;
+    let o; try { o = JSON.parse(text); } catch (e) { return; }
+    if (!o || typeof o !== 'object') return;
+    let p = this.players.get(id);
+    if (o.t === 'bye') { if (p) { this.players.delete(id); this.elect(); this.cb.onChange(); } return; }
+    if (!p) {
+      if (o.t !== 'hi' || this.players.size > MAX_PLAYERS) return;
+      p = { id, d: 0, lane: 0, y: 0, dead: true, racing: 0, name: 'Player', skin: 0 };
+      this.players.set(id, p);
+    }
+    p.seen = Date.now();
+    if (o.t === 'hi') {
+      p.name = cleanName(o.n); p.skin = num(o.s, 0, 20) | 0; p.host = !!o.h;
+      p.racing = num(o.r, 0, 1e6);
+      if (o.x) { p.dead = true; p.d = num(o.d, 0, 1e6); }
+      if (o.q) this.hello();
+      if (p.host && this.me.host && p.id < this.id) this.me.host = false;
+      if (p.host && num(o.R, 0, 1e6) > this.round) {
+        this.round = num(o.R, 0, 1e6);
+        if (num(o.A, 0, 1e9) < 3500) this.begin(num(o.S, 1, 4294967295));
+      }
+      this.cb.onChange();
+    } else if (o.t === 'go' && p.host) {
+      if (num(o.R, 0, 1e6) > this.round) { this.round = num(o.R, 0, 1e6); this.begin(num(o.S, 1, 4294967295)); }
+    } else if (o.t === 'p') {
+      p.d = num(o.d, 0, 1e6); p.lane = num(o.l, -1, 1); p.y = num(o.y, 0, 9); p.slide = !!o.z; p.at = performance.now();
+      p.racing = num(o.r, 0, 1e6); p.dead = false;
+    } else if (o.t === 'x') {
+      p.d = num(o.d, 0, 1e6); p.racing = num(o.r, 0, 1e6); p.dead = true; this.cb.onChange();
+    }
+  }
+  begin(seed) {
+    this.seed = seed;
+    for (const p of this.players.values()) { p.d = 0; p.dead = false; p.at = 0; p.y = 0; p.lane = 0; p.slide = false; }
+    this.me.racing = this.round; this.inRace = new Set([...this.players.keys()]);
+    this.cb.onStart(seed);
+  }
+  start() {
+    if (!this.me.host) return;
+    this.round++; this.startedAt = Date.now();
+    const seed = 1 + Math.floor(Math.random() * 4e9);
+    this.send({ t: 'go', R: this.round, S: seed });
+    this.begin(seed);
+  }
+  pos(s) {
+    const m = this.me; m.d = s.d;
+    this.send({ t: 'p', r: this.round, d: +s.d.toFixed(1), l: +s.lane.toFixed(2), y: +s.y.toFixed(1), z: s.slide ? 1 : 0 });
+  }
+  died(d) { this.me.d = d; this.me.dead = true; this.send({ t: 'x', r: this.round, d: Math.round(d) }); this.cb.onChange(); }
+  sweep() {
+    let ch = false;
+    for (const p of [...this.players.values()]) if (!p.me && Date.now() - p.seen > 9000) { this.players.delete(p.id); ch = true; }
+    if (ch) { this.elect(); this.cb.onChange(); }
+  }
+  elect() {
+    const all = [...this.players.values()];
+    if (!all.some(p => p.host) && all.every(p => p.me || this.id < p.id)) { this.me.host = true; this.startedAt = 0; this.hello(); }
+  }
+  racers() { return [...this.players.values()].filter(p => this.inRace && this.inRace.has(p.id)).sort((a, b) => b.d - a.d); }
+  finished() { return this.racers().every(p => p.dead); }
+  leave() { if (this.left) return; this.send({ t: 'bye' }); this.left = true; clearInterval(this.beat); const m = this.m; if (m) setTimeout(() => m.close(), 150); }
+}

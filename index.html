@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Kancil Dash</title>
+<meta name="description" content="Swipe, jump and slide through kampung, pasar malam and city. Play offline or race friends online.">
+<meta property="og:title" content="Kancil Dash">
+<meta property="og:description" content="Race me! Free in the browser on Android and iPhone.">
+<meta name="theme-color" content="#1d5c63">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kancil Dash">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+@font-face{font-family:Bagel;src:url(bagel.woff2) format("woff2");font-display:swap}
+:root{--ink:#3a1a14;--sun:#ffcf3a;--sun2:#d98f0c;--cream:#fff5df;--cream2:#e3c795;--red:#d6352f;--teal:#125a60}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#1d5c63;color:var(--ink);font:600 16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+.d{font-family:Bagel,ui-rounded,system-ui,sans-serif;font-weight:400}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 18px);pointer-events:none}
+.screen>*{pointer-events:auto}
+h1{margin:0;font-size:min(19vw,13vh,104px);line-height:.8;text-align:center;color:var(--cream);-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;transform:rotate(-3deg);pointer-events:none}
+h1 b{display:block;font-weight:400;color:var(--sun);font-size:1.22em}
+.grow{flex:1;pointer-events:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+.btn{display:block;width:100%;min-height:54px;padding:10px 18px;border-radius:18px;background:var(--cream);box-shadow:0 5px 0 var(--cream2);font-family:Bagel,ui-rounded,system-ui,sans-serif;font-size:21px;font-weight:400;line-height:1.15}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--cream2)}
+.btn.go{background:var(--sun);box-shadow:0 6px 0 var(--sun2);min-height:66px;font-size:30px}
+.btn.go:active{box-shadow:0 2px 0 var(--sun2)}
+.btn:disabled{opacity:.5}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.stack{width:100%;max-width:360px;display:flex;flex-direction:column;gap:13px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.skins{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--cream);text-align:center}
+.skins>div{min-width:158px}.skins .d{font-size:22px;line-height:1.1;text-shadow:0 2px 0 var(--ink)}
+.ico{width:48px;height:48px;border-radius:15px;background:rgba(40,16,12,.62);color:var(--cream);display:grid;place-items:center;flex:none}
+.ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 13px;border-radius:99px;background:rgba(40,16,12,.62);color:var(--cream);font-variant-numeric:tabular-nums}
+.cu{width:17px;height:17px;border-radius:50%;background:#c9f28a;border:3px solid #2f8a3a;flex:none}
+.bar{width:100%;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}.bar>*{pointer-events:auto}
+#score{font-size:42px;line-height:1;color:var(--cream);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;font-variant-numeric:tabular-nums}
+.right{display:flex;flex-direction:column;align-items:flex-end;gap:7px}
+#power{display:flex;flex-direction:column;gap:6px;margin-top:9px}
+#power i{display:block;font-style:normal;font-size:13px;color:var(--cream);background:rgba(40,16,12,.62);border-radius:9px;padding:3px 9px 7px;position:relative;overflow:hidden;width:124px}
+#power i::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--sun);transform-origin:left;transform:scaleX(var(--t))}
+#rank{list-style:none;margin:0;padding:0;font-size:13px;color:var(--cream);width:142px}
+#rank li{display:flex;gap:6px;justify-content:space-between;background:rgba(40,16,12,.62);padding:3px 9px;margin-bottom:3px;border-radius:8px}
+#rank li.me{background:var(--sun);color:var(--ink)}#rank li.out{opacity:.55;text-decoration:line-through}
+#rank span,.list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#big{position:fixed;left:0;right:0;top:31%;text-align:center;font-size:min(24vw,130px);line-height:1;color:var(--sun);-webkit-text-stroke:12px var(--ink);paint-order:stroke fill;pointer-events:none}
+#big.msg{font-size:min(9.5vw,44px);-webkit-text-stroke-width:8px;color:var(--cream)}
+#tags b{position:fixed;left:0;top:0;font-size:13px;padding:2px 9px;border-radius:9px;background:var(--cream);white-space:nowrap;pointer-events:none}
+.scrim{background:rgba(38,14,14,.5);justify-content:center;overflow-y:auto;pointer-events:auto}
+.card{width:100%;max-width:390px;background:var(--cream);border-radius:26px;padding:22px 20px;display:flex;flex-direction:column;gap:14px;max-height:100%;overflow-y:auto;touch-action:pan-y}
+.card .btn{background:#fff;box-shadow:0 5px 0 #dcc49a}.card .btn.go{background:var(--sun);box-shadow:0 6px 0 var(--sun2);font-size:25px;min-height:58px}
+h2{margin:0;font-size:32px;line-height:1.05}
+.card p{margin:0}.sub{font-size:14px;color:#80503f}
+label{display:block;font-size:14px;color:#80503f}
+input{display:block;width:100%;margin-top:4px;font:600 19px/1.2 inherit;font-family:inherit;color:var(--ink);padding:12px 14px;border:3px solid #dcc49a;border-radius:15px;background:#fff;-webkit-user-select:text;user-select:text}
+input:focus{outline:0;border-color:var(--teal)}
+#code{font-family:Bagel,ui-rounded,system-ui;font-size:26px;letter-spacing:.14em;text-transform:uppercase}
+.join{display:grid;grid-template-columns:1fr 104px;gap:10px;align-items:end}
+.roomcode{font-size:56px;line-height:1;letter-spacing:.09em;text-align:center;color:var(--teal);-webkit-user-select:text;user-select:text}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.list li{display:flex;align-items:center;gap:10px;padding:9px 13px;border-radius:13px;background:#f6e4bf}
+.list li.top{background:var(--sun)}.list em{margin-left:auto;font-style:normal;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dot{width:20px;height:20px;border-radius:50%;flex:none}
+.err{color:#a81f1a;font-size:15px}
+.stat{font-size:62px;line-height:1;color:var(--red)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.seg button{min-height:48px;border-radius:14px;background:#f6e4bf;font-size:18px}.seg button[aria-pressed=true]{background:var(--teal);color:#fff}
+#note{font-size:13px;color:var(--cream);text-align:center;margin:0;text-shadow:0 1px 3px #000}
+@media (orientation:landscape) and (min-width:620px){
+#menu{align-items:flex-start;padding-left:max(6vw,24px)}#menu h1{font-size:min(20vh,110px)}#menu .stack,#menu .bar{max-width:350px}#menu .skins{width:350px}
+}
+@media (orientation:landscape) and (max-height:480px){.btn{min-height:44px;font-size:18px;padding:6px 14px}.btn.go{min-height:50px;font-size:24px}.stack{gap:9px}.screen{padding-top:10px;padding-bottom:12px}.card{max-width:560px;padding:16px}.ico{width:44px;height:44px}#menu h1{font-size:15vh}#note{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Kancil Dash game"></canvas>
+
+<div id="tags"></div>
+<div class="screen" id="hud" hidden>
+  <div class="bar">
+    <div><div id="score" class="d">0</div><div id="power"></div></div>
+    <div class="right">
+      <div style="display:flex;gap:8px;align-items:center"><span class="pill"><i class="cu"></i><span id="coins">0</span></span>
+      <button class="ico" id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+      <ol id="rank"></ol>
+    </div>
+  </div>
+</div>
+<div id="big" class="d" hidden></div>
+
+<div class="screen" id="menu">
+  <div class="bar"><span class="pill"><i class="cu"></i><span id="bank">0</span></span><span class="pill">Best <span id="best">0</span></span>
+  <button class="ico" id="snd" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path id="sndx" d="M17 9a4 4 0 0 1 0 6"/></svg></button></div>
+  <h1 class="d" style="margin-top:14px">Kancil<b>Dash</b></h1>
+  <div class="grow"></div>
+  <div class="skins"><button class="ico" id="skL" aria-label="Previous look"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div><div class="d" id="skN"></div><button class="pill" id="skB" style="margin-top:4px"></button></div>
+    <button class="ico" id="skR" aria-label="Next look"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <div class="stack" style="margin-top:14px"><button class="btn go" id="play">Play</button>
+    <div class="pair"><button class="btn" id="online">Race online</button><button class="btn" id="turns">Same phone</button></div>
+    <button class="btn" id="install" style="min-height:44px;font-size:17px" hidden>Add to Home Screen</button><p id="note"></p></div>
+</div>
+
+<div class="screen scrim" id="friends" hidden><div class="card">
+  <h2 class="d">Race online</h2><p class="sub">Up to 6 phones, any mix of Android and iPhone. Same course for everyone; whoever runs furthest wins.</p>
+  <label>Your name<input id="name" maxlength="12" autocomplete="off" placeholder="Name"></label>
+  <button class="btn go" id="create">Create a room</button>
+  <div class="join"><label>Friend's room code<input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC12"></label><button class="btn" id="join">Join</button></div>
+  <p class="err" id="fErr" role="alert" hidden></p><button class="btn" data-home>Back</button></div></div>
+
+<div class="screen scrim" id="lobby" hidden><div class="card">
+  <p class="sub" style="text-align:center">Room code</p><div class="roomcode d" id="rc"></div>
+  <button class="btn" id="share">Send invite link</button><ul class="list" id="plist"></ul>
+  <button class="btn go" id="begin">Start race</button><p class="sub" id="lmsg" style="text-align:center"></p><button class="btn" id="leave">Leave room</button></div></div>
+
+<div class="screen scrim" id="turnset" hidden><div class="card">
+  <h2 class="d">Same phone</h2><p class="sub">Take turns on the exact same course. Works with no internet.</p>
+  <div class="seg" id="tn"><button aria-pressed="true">2</button><button aria-pressed="false">3</button><button aria-pressed="false">4</button></div>
+  <div id="tnames" class="stack" style="gap:8px"></div><button class="btn go" id="tgo">Start</button><button class="btn" data-home>Back</button></div></div>
+
+<div class="screen scrim" id="pass" hidden><div class="card" style="text-align:center"><p class="sub">Pass the phone to</p><h2 class="d" id="pn"></h2><p id="pt"></p><button class="btn go" id="pgo">I'm ready</button></div></div>
+
+<div class="screen scrim" id="paused" hidden><div class="card"><h2 class="d">Paused</h2><button class="btn go" id="resume">Keep running</button><button class="btn" id="quit">Quit to menu</button></div></div>
+
+<div class="screen scrim" id="over" hidden><div class="card">
+  <h2 class="d" id="oT"></h2><div class="stat d" id="oS"></div><p id="oI"></p><ul class="list" id="oL"></ul>
+  <button class="btn" id="revive"></button><button class="btn go" id="again">Run again</button><button class="btn" id="home">Menu</button></div></div>
+
+<script type="module" src="main.js"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>
+</body></html>
