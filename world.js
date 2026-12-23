@@ -106,7 +106,7 @@ export class World {
     g.x += (p.lane * LANE - g.x) * Math.min(1, dt * 16); g.y += (p.y - g.y) * Math.min(1, dt * 16); return g;
   }
   ghost(p, run, dt) {
-    const g = this.track(p, dt), z = -(g.d - run.d), f = p.f | 0; g.k.visible = z < 5 && z > -95; if (!g.k.visible) return null; g.k.position.set(g.x, g.y, z); pose(g.k, this.t, { air: f & 2, slide: f & 1, board: f & 4, rate: 9 + speedAt(p.d) * .42 }, dt); g.k.rotation.z = p.dead ? 1.4 : 0;
+    const g = this.track(p, dt), z = -(g.d - run.d), f = p.f | 0; g.k.visible = z < 5 && z > -95; if (!g.k.visible) return null; g.k.position.set(g.x, g.y, z); pose(g.k, this.t, { air: f & 2, slide: f & 1, board: f & 4, shoes: f & 64, rate: 9 + speedAt(p.d) * .42 }, dt); g.k.rotation.z = p.dead ? 1.4 : 0;
     const v = this.tv || (this.tv = new T.Vector3()); v.set(g.x, g.y + 2.5, z).applyMatrix4(this.cam.matrixWorldInverse); const bz = Math.min(0, v.z + 10); v.x += bend.value.x * bz * bz; v.y += bend.value.y * bz * bz; if (v.z > -1) return null; v.applyMatrix4(this.cam.projectionMatrix); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
   }
   // draws one frame. mode: 'menu' | 'run' | 'over' | 'watch'
@@ -130,7 +130,7 @@ export class World {
     // the runner
     const lean = Math.max(-.35, Math.min(.35, (run.x - run.lane * LANE) * .22)), board = run.board > 0; me.position.set(run.x, run.y, 0); this.spin = Math.max(0, this.spin - dt * 1.6);
     if (mode === 'over') { this.fall = Math.min(1, (this.fall || 0) + dt * 3.2); me.rotation.x = 0; me.rotation.z = this.fall * 1.45; me.position.y = run.y + Math.sin(this.fall * Math.PI) * .9; me.position.z = this.fall * 1.1; if (me.userData.board) me.userData.board.visible = false; }
-    else { this.fall = 0; me.rotation.set(0, mode === 'menu' ? this.spin ** 2 * 7 : 0, 0); pose(me, this.t, mode === 'menu' ? { idle: 1, board: this.showBoard } : { air: !run.grounded, slide: run.slide > 0, board, lean, rate: 9 + v * .42 }, dt); }
+    else { this.fall = 0; me.rotation.set(0, mode === 'menu' ? this.spin ** 2 * 7 : 0, 0); pose(me, this.t, mode === 'menu' ? { idle: 1, board: this.showBoard } : { air: !run.grounded, slide: run.slide > 0, board, shoes: !!run.pw.shoes, lean, rate: 9 + v * .42 }, dt); }
     me.visible = !(live && run.inv > 0 && !run.pw.wau && Math.floor(this.t * 14) % 2);
     const fl = run.pw.wau ? 0 : run.floor(); this.blob.position.set(run.x, fl + .04, me.position.z); this.blob.scale.setScalar(Math.max(.35, 1 - Math.max(0, run.y - fl) * .16)); this.blob.material.opacity = this.sun.castShadow ? .2 : .42;
     this.kite.visible = !!run.pw.wau; if (run.pw.wau) { this.kite.position.set(run.x, run.y + 3.1, -.6); this.kite.rotation.set(-.35, 0, Math.sin(this.t * 3) * .1); }

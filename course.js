@@ -6,9 +6,9 @@ export function rng(a) {
 // starts brisk, climbs fast, and never quite stops climbing
 export const speedAt = d => 15 + 19 * (1 - Math.exp(-d / 1100)) + Math.min(6, d / 1500);
 export const BOARD_TIME = 20, BOARD_WAIT = 25;
-const G = 36, JUMP = 12;
-export const POWERS = ['magnet', 'shield', 'double', 'wau'];
-export const POWER_TIME = { magnet: 10, shield: 20, double: 12, wau: 6 };
+const G = 36, JUMP = 12, HIGH = 17.6; // spring shoes clear banners and reach lorry roofs
+export const POWERS = ['magnet', 'shield', 'double', 'wau', 'shoes'];
+export const POWER_TIME = { magnet: 10, shield: 20, double: 12, wau: 6, shoes: 12 };
 
 export class Run {
   constructor(seed, on = () => {}) {
@@ -57,7 +57,7 @@ export class Run {
       else for (let i = 0; i < (pat === 'alley' ? 8 : 6); i++) add(d - 3 + i * 2, .6);
     }
     const p = R(), which = R();
-    if (d - this.lastPower > 170 && p < .3) { this.lastPower = d; this.items.push({ k: POWERS[Math.floor(which * 4)], l: this.safe, d: d + len + gap * .5, y: 1 }); }
+    if (d - this.lastPower > 170 && p < .3) { this.lastPower = d; this.items.push({ k: POWERS[Math.floor(which * POWERS.length)], l: this.safe, d: d + len + gap * .5, y: 1 }); }
     this.gen = d + len + gap;
   }
   left() { this.shift(-1); } right() { this.shift(1); }
@@ -111,7 +111,7 @@ export class Run {
     else {
       const f = this.floor();
       if (this.grounded && this.y - f < .5 && this.vy <= 0) { this.y = f; this.vy = 0; } else this.grounded = false;
-      if (this.grounded && this.buf > 0) { this.vy = JUMP; this.grounded = false; this.buf = 0; this.slide = 0; this.on('jump'); }
+      if (this.grounded && this.buf > 0) { this.vy = this.pw.shoes ? HIGH : JUMP; this.grounded = false; this.buf = 0; this.slide = 0; this.on(this.pw.shoes ? 'boing' : 'jump'); }
       if (!this.grounded) {
         this.vy -= G * dt; this.y += this.vy * dt;
         const g = this.floor();
@@ -119,6 +119,7 @@ export class Run {
       }
       this.collide(was);
     }
+    for (const o of this.obs) if (o.move && !o.beep && Math.abs(o.d - this.d - 62) < 6) { o.beep = 1; this.on('honk', o); }
     this.collect(dt);
     if (this.obs.length && this.obs[0].d < this.d - 45) this.obs = this.obs.filter(o => o.d > this.d - 45);
     this.items = this.items.filter(o => !o.got && o.d > this.d - 8);
@@ -164,10 +165,10 @@ export class Run {
   // spectators: move this course to where another player is, without playing it
   follow(p) {
     this.d = p.d; this.x = p.x; this.y = p.y; this.lane = Math.round(p.x / LANE); const f = p.f | 0;
-    this.slide = f & 1 ? 1 : 0; this.grounded = !(f & 2); this.board = f & 4 ? 1 : 0; this.pw = {}; if (f & 8) this.pw.shield = 1; if (f & 16) this.pw.wau = 1; this.inv = f & 32 ? 1 : 0;
+    this.slide = f & 1 ? 1 : 0; this.grounded = !(f & 2); this.board = f & 4 ? 1 : 0; this.pw = {}; if (f & 8) this.pw.shield = 1; if (f & 16) this.pw.wau = 1; if (f & 64) this.pw.shoes = 1; this.inv = f & 32 ? 1 : 0;
     this.fill(); this.time = 9;
     this.obs = this.obs.filter(o => o.d > this.d - 45);
     this.items = this.items.filter(i => i.d > this.d - 6 && !(Math.abs(i.d - this.d) < 1.2 && Math.abs(i.l * LANE - this.x) < 1.2 && Math.abs(i.y - this.y - .7) < 1.5));
   }
-  flags() { return (this.slide > 0 ? 1 : 0) | (this.grounded ? 0 : 2) | (this.board > 0 ? 4 : 0) | (this.pw.shield ? 8 : 0) | (this.pw.wau ? 16 : 0) | (this.inv > 0 ? 32 : 0); }
+  flags() { return (this.slide > 0 ? 1 : 0) | (this.grounded ? 0 : 2) | (this.board > 0 ? 4 : 0) | (this.pw.shield ? 8 : 0) | (this.pw.wau ? 16 : 0) | (this.inv > 0 ? 32 : 0) | (this.pw.shoes ? 64 : 0); }
 }

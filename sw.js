@@ -1,5 +1,5 @@
-const V = 'kancil-dash-5';
-const FILES = ['./', 'index.html', 'main.js', 'world.js', 'kit.js', 'models.js', 'props.js', 'course.js', 'net.js', 'audio.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'three.min.js', 'bagel.woff2', 'thumbs.webp'];
+const V = 'kancil-dash-6';
+const FILES = ['./', 'index.html', 'main.js', 'world.js', 'kit.js', 'models.js', 'props.js', 'course.js', 'net.js', 'audio.js', 'voice.js', 'peerjs.min.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'three.min.js', 'bagel.woff2', 'thumbs.webp'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const old = (await caches.keys()).filter(n => n.startsWith('kancil-dash') && n !== V); await Promise.all(old.map(n => caches.delete(n))); await self.clients.claim();
@@ -7,6 +7,6 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 })()));
 // only ever read this game's own cache: other games on the same site keep caches too
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;
   e.respondWith(caches.open(V).then(async c => await c.match(e.request, { ignoreSearch: true }) || fetch(e.request).catch(() => e.request.mode === 'navigate' ? c.match('index.html') : Response.error())));
 });

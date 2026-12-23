@@ -102,7 +102,7 @@ export class Room {
   }
   send(o) { if (this.m) this.m.send(this.base + this.id, JSON.stringify(o)); }
   hello(ask) {
-    const p = this.me, o = { t: 'hi', n: p.name, s: p.skin, h: p.host ? 1 : 0, r: p.racing, d: +p.d.toFixed(1), x: p.dead ? 1 : 0 };
+    const p = this.me, o = { t: 'hi', n: p.name, s: p.skin, h: p.host ? 1 : 0, r: p.racing, d: +p.d.toFixed(1), x: p.dead ? 1 : 0, v: p.v || '', m: p.m ? 1 : 0 };
     if (ask) o.q = 1;
     if (p.host && this.seed) { o.R = this.round; o.S = this.seed; o.A = Date.now() - this.startedAt; }
     this.send(o);
@@ -123,7 +123,8 @@ export class Room {
     if (o.t === 'hi') {
       p.name = cleanName(o.n); p.skin = num(o.s, 0, 99) | 0; p.host = !!o.h;
       p.racing = num(o.r, 0, 1e6);
-      if (o.x) { p.dead = true; p.d = num(o.d, 0, 1e6); }
+      p.v = String(o.v || '').replace(/[^a-z0-9]/g, '').slice(0, 8); p.m = !!o.m;
+      if (o.x && p.racing === this.round) { p.dead = true; p.d = num(o.d, 0, 1e6); }
       if (o.q) this.hello();
       if (p.host && this.me.host && p.id < this.id) this.me.host = false;
       if (p.host && num(o.R, 0, 1e6) > this.round) {
@@ -134,7 +135,7 @@ export class Room {
     } else if (o.t === 'go' && p.host) {
       if (num(o.R, 0, 1e6) > this.round) { this.round = num(o.R, 0, 1e6); this.begin(num(o.S, 1, 4294967295)); }
     } else if (o.t === 'p') {
-      const nd = num(o.d, 0, 1e6); if (nd > p.d + .5) p.moved = Date.now(); p.d = nd; p.lane = num(o.l, -1, 1); p.y = num(o.y, 0, 9); p.f = num(o.f, 0, 63) | 0; p.at = performance.now();
+      const nd = num(o.d, 0, 1e6); if (nd > p.d + .5) p.moved = Date.now(); p.d = nd; p.lane = num(o.l, -1, 1); p.y = num(o.y, 0, 9); p.f = num(o.f, 0, 127) | 0; p.at = performance.now();
       p.racing = num(o.r, 0, 1e6); p.dead = false;
     } else if (o.t === 'x') {
       p.d = num(o.d, 0, 1e6); p.racing = num(o.r, 0, 1e6); p.dead = true; this.cb.onChange();
@@ -173,5 +174,5 @@ export class Room {
   }
   racers() { return [...this.players.values()].filter(p => this.inRace && this.inRace.has(p.id)).sort((a, b) => b.d - a.d || (a.id < b.id ? -1 : 1)); }
   finished() { return this.racers().every(p => p.dead); }
-  leave() { if (this.left) return; this.send({ t: 'bye' }); this.left = true; clearInterval(this.beat); const m = this.m; if (m) setTimeout(() => m.close(), 150); }
+  leave() { if (this.left) return; this.send({ t: 'bye' }); this.left = true; clearInterval(this.beat); if (this.voice) this.voice.close(); const m = this.m; if (m) setTimeout(() => m.close(), 150); }
 }
