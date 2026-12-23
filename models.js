@@ -89,7 +89,7 @@ export const SKINS = [
     ['Put', { hair: 'tudung', hairC: '#f2bccb', dotsC: '#d9839c', plush: 'bear', top: '#1b1a20', top2: '#2b2832', sleeve: '#1b1a20', puff: 1, peplum: '#1b1a20', pants: '#2a2a33', shoe: '#1b1a20', skin: '#eec39a', lash: 1, phone: '#f4f4f6', bag: '#7a4526', stance: 'phone', trim: '#b9763c' }],
     ['Aref Laoban', { hair: 'wavy', hairC: '#1c181b', plush: 'shark', top: '#5f9fc0', top2: '#5f9fc0', pin: '#e9f4f8', sleeve: '#5f9fc0', pants: '#1f1d24', shoe: '#ffffff', skin: '#d9a272', lens: '#ffc93a', collar: '#5f9fc0', stance: 'head', trim: '#7d8894' }],
     ['Daos', { hair: 'wavy', hairC: '#17141a', big1: 1, top: '#20242c', top2: '#2b303a', sleeve: '#20242c', pants: '#17161b', shoe: '#17161b', skin: '#c98f60', shades: 1, plain: 1, collar: '#2b303a', strap: '#0f0f13', buttons1: '#454b57', watch: '#0f0f13', stance: 'cool', trim: '#4f5a6c' }],
-  ].map(([n, x]) => H(n, 0, { group: 'Geng', ...x })),
+  ].map(([n, x]) => H(n, 0, { friend: 1, ...x })),
 ];
 const RAIN = ['#ff6b8b', '#ffb03a', '#ffe45c', '#6fdc8c', '#5ab8ff', '#b48cff'];
 
