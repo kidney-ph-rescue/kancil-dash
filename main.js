@@ -30,13 +30,13 @@ function menu() {
 const skin = n => { do look = (look + n + SKINS.length) % SKINS.length; while (!save.own.includes(look)); save.skin = look; keep(); world.setSkin(look); sfx('tap'); menu(); };
 $('skL').onclick = () => skin(-1); $('skR').onclick = () => skin(1);
 // arrows flip through the characters you own; the button opens all of them
-const sprite = (e, i) => { e.style.backgroundPosition = (i % 8) / 7 * 100 + '% ' + Math.floor(i / 8) / 10 * 100 + '%'; return e; };
+const sprite = (e, i) => { e.style.backgroundPosition = (i % 8) / 7 * 100 + '% ' + Math.floor(i / 8) / 12 * 100 + '%'; return e; };
 let tab = 'All', back = 'menu'; const TABS = ['All', 'Animals', 'Football', 'Idols', 'Chefs', 'People', 'Fantasy'];
 function openPick(from) { back = from; look = save.skin; show('pick'); world.pick = .25; tabsUI(); grid(true); }
 function tabsUI() { $('tabs').replaceChildren(...TABS.map(t => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; sfx('tap'); tabsUI(); grid(true); }; return b; })); const c = $('tabs').querySelector('[aria-pressed=true]'); $('tabs').scrollLeft = c.offsetLeft - $('tabs').offsetLeft - 90; }
 function grid(build) {
   const G = $('grid'), s = SKINS[look], own = save.own.includes(look), b = $('pkB'); $('bank2').textContent = save.bank;
-  if (build) { G.replaceChildren(...SKINS.map((k, i) => [k, i]).sort((a, b) => tab === 'People' ? (b[0].friend || 0) - (a[0].friend || 0) : 0).map(([k, i]) => { const c = document.createElement('button'), p = document.createElement('i'), e = document.createElement('em'), n = document.createElement('span'); c.dataset.i = i; n.textContent = k.name; c.append(sprite(p, i), n, e); c.hidden = tab !== 'All' && k.group !== tab; c.onclick = () => { look = i; world.setSkin(i); sfx('swish'); grid(); }; return c; })); G.scrollTop = 0; }
+  if (build) { G.replaceChildren(...SKINS.map((k, i) => [k, i]).sort((a, b) => tab === 'People' ? (b[0].friend || 0) - (a[0].friend || 0) : tab === 'Animals' ? (b[0].meme || 0) - (a[0].meme || 0) : 0).map(([k, i]) => { const c = document.createElement('button'), p = document.createElement('i'), e = document.createElement('em'), n = document.createElement('span'); c.dataset.i = i; n.textContent = k.name; c.append(sprite(p, i), n, e); c.hidden = tab !== 'All' && k.group !== tab; c.onclick = () => { look = i; world.setSkin(i); sfx('swish'); grid(); }; return c; })); G.scrollTop = 0; }
   for (const c of G.children) { const i = +c.dataset.i, o = save.own.includes(i), e = c.lastChild; c.classList.toggle('no', !o); c.setAttribute('aria-pressed', i === look); e.replaceChildren(); if (o) e.textContent = i === save.skin ? 'In use' : 'Yours'; else { const q = document.createElement('i'); q.className = 'cu'; q.style.background = '#c9f28a'; e.append(q, SKINS[i].cost); } }
   b.disabled = !own && save.bank < s.cost; b.textContent = own ? (look === save.skin ? 'Use ' + s.name : 'Use ' + s.name) : save.bank >= s.cost ? 'Unlock ' + s.name + ' for ' + s.cost : 'Need ' + (s.cost - save.bank) + ' more cucumbers';
 }
