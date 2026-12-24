@@ -1,7 +1,7 @@
 import { Run, isSea, ZONE } from './course.js';
 import { World, SKINS, RIDES, ZNAME } from './world.js';
 import { Room, cleanCode } from './net.js';
-import { wake, sfx, music, setSound, setTempo, setDuck, motor } from './audio.js';
+import { wake, sfx, music as song, setSound, setTempo, setDuck, motor } from './audio.js';
 import { Voice } from './voice.js';
 import { Board, BOWL } from './board.js';
 import { GAMES, defaults, okOpts, values, brief, build } from './arcade.js';
@@ -9,6 +9,8 @@ import { GAMES, defaults, okOpts, values, brief, build } from './arcade.js';
 const $ = id => document.getElementById(id), P = new URLSearchParams(location.search);
 const save = Object.assign({ best: 0, bank: 0, own: [0], skin: 0, rides: [0], ride: 0, sound: true, name: '', runs: 0 }, (() => { try { return JSON.parse(localStorage.getItem('kancildash')) || {}; } catch (e) { return {}; } })());
 const keep = () => { try { localStorage.setItem('kancildash', JSON.stringify(save)); } catch (e) {} };
+// music belongs to Kancil Dash only; the other games and the choose-a-game screen have effects but no song
+const music = (play, quiet) => song(play && !game && $('hub').hidden, quiet);
 const SCREENS = ['hub', 'setup', 'menu', 'pick', 'friends', 'lobby', 'turnset', 'pass', 'paused', 'over', 'board'];
 const show = id => { for (const s of SCREENS) $(s).hidden = s !== id; };
 SKINS.forEach((s, i) => { if (!s.cost && !save.own.includes(i)) save.own.push(i); }); if (!save.v14) { save.v14 = 1; save.rides = save.rides.filter(i => i !== 1); if (save.ride === 1) save.ride = 0; } RIDES.forEach((s, i) => { if (!s.cost && !save.rides.includes(i)) save.rides.push(i); });
@@ -50,11 +52,11 @@ function home() {
   endArcade(); if (room) { room.leave(); room = null; }
   view = target = null; $('watch').hidden = true; world.pick = 0;
   state = 'menu'; mode = 'solo'; run = new Run(1); world.reset(); $('hud').hidden = true; $('big').hidden = true; $('tags').textContent = '';
-  look = save.skin; world.showRide = false; world.setSkin(look); world.setRide(save.ride); music(true, true); menu(); show('menu');
+  look = save.skin; world.showRide = false; world.setSkin(look); world.setRide(save.ride); menu(); show('menu'); music(true, true);
 }
 const art = (e, i) => { e.style.backgroundImage = 'url(g' + i + '.webp)'; return e; };
-function hub() { home(); $('bank0').textContent = save.bank; document.title = 'Kancil Arcade'; show('hub'); }
-function pickGame(i) { game = i; const g = GAMES[i]; $('gT').replaceChildren(g.a, Object.assign(document.createElement('b'), { textContent: g.b })); document.title = 'Kancil ' + g.b; }
+function hub() { home(); $('bank0').textContent = save.bank; document.title = 'Kancil Arcade'; show('hub'); music(false); }
+function pickGame(i) { const was = game; game = i; if (was !== i) music(state === 'menu', true); const g = GAMES[i]; $('gT').replaceChildren(g.a, Object.assign(document.createElement('b'), { textContent: g.b })); document.title = 'Kancil ' + g.b; }
 $('cards').replaceChildren(...GAMES.map((g, i) => { const b = document.createElement('button'), p = art(document.createElement('i'), i), s = document.createElement('span'), n = document.createElement('b'); b.className = 'gc'; b.dataset.g = i; n.textContent = g.a + ' ' + g.b; s.append(n, g.tag); b.append(p, s); b.onclick = () => { sfx('tap'); pickGame(i); home(); }; return b; })); $('toHub').onclick = () => { sfx('tap'); hub(); };
 function menu() {
   $('bank').textContent = save.bank; $('best').parentNode.firstChild.textContent = game > 1 && game < 4 ? '' : 'Best '; $('best').textContent = !game ? (board.me.d ? m2(board.me.d) : '0 m') : game === 1 ? (() => { const l = board.me.g.slice(0, 3).filter(v => v); return l.length ? lapT(Math.min(...l)) : '–'; })() : game === 4 ? board.me.g[BOWL] || '–' : ptsT(board.me.g[PTS[game]]); $('sndx').setAttribute('d', save.sound ? 'M17 9a4 4 0 0 1 0 6' : 'M17 9l5 6M22 9l-5 6');
