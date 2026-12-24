@@ -54,7 +54,7 @@ export const RIDES = [
 const V = (a, b, c) => new T.Vector3(a, b, c), RB = ['#ff5a6e', '#ff9d3a', '#ffe14a', '#5fd67a', '#4aa8ff', '#a06bff'];
 function tube(k, a, b, r, c, o = {}) { const A = V(...a), D = V(...b).sub(A), L = D.length(), e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 1, 0), D.clone().normalize())); k.add(cyl(o.r2 || r, r, L, o.n || 9), c, A.x + D.x / 2, A.y + D.y / 2, A.z + D.z / 2, { r: [e.x, e.y, e.z], glow: o.glow }); }
 // smooth body from side-profile slices: [z, bottom, top, half width, taper towards the top]
-function loft(S, N = 26, e = .42) {
+export function loft(S, N = 26, e = .42) {
   const P = [], I = [], pw = v => Math.sign(v) * Math.abs(v) ** e;
   for (const [z, b, t, w, q = .12] of S) for (let j = 0; j < N; j++) { const a = j / N * PI * 2, s = pw(Math.sin(a)); P.push(w * pw(Math.cos(a)) * (1 - q * Math.max(0, s)), (b + t) / 2 + (t - b) / 2 * s, z); }
   for (let i = 0; i < S.length - 1; i++) for (let j = 0; j < N; j++) { const a = i * N + j, b = i * N + (j + 1) % N, c = a + N, d = b + N; I.push(a, b, c, b, d, c); }

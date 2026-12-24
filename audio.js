@@ -22,6 +22,9 @@ export function sfx(n) {
     case 'jump': tone(230, t, .2, 'triangle', .34, 620); noise(t, .16, .14, 700, .8, 'bandpass', 2400); break;
     case 'boing': { const o = tone(150, t, .5, 'triangle', .45, 760), l = C.createOscillator(), g = C.createGain(); l.frequency.value = 21; g.gain.value = 60; l.connect(g).connect(o.frequency); l.start(t); l.stop(t + .5); tone(900, t + .05, .3, 'sine', .14, 1900); break; }
     case 'land': noise(t, .09, .3, 190, .8, 'lowpass'); tone(110, t, .08, 'sine', .3, 55); break;
+    case 'splash': noise(t, .34, .5, 1500, .6, 'bandpass', 520); noise(t + .05, .3, .2, 5200, .7, 'highpass'); tone(240, t, .16, 'sine', .2, 90); break;
+    case 'dive': noise(t, .5, .5, 900, .7, 'lowpass', 180); for (let i = 0; i < 5; i++) tone(300 + i * 90 + (i % 2) * 120, t + .12 + i * .07, .07, 'sine', .13, 520 + i * 110); break;
+    case 'stroke': noise(t, .16, .1, 800, .8, 'bandpass', 1900); break;
     case 'slide': noise(t, .36, .34, 2600, .7, 'bandpass', 500); break;
     case 'swish': noise(t, .15, .26, 900, .9, 'bandpass', 3400); break;
     case 'step': noise(t, .035, .075, 1500, 1.2); break;

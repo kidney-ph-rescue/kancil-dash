@@ -3,6 +3,11 @@ export const LANE = 2.3, ROOF = 2.4, RAMP = 4.5, VIEW = 125, ZONE = 420;
 export function rng(a) {
   return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
+// the third of every six levels is the sea: [first, last] metre of water in zone n
+export const WORLDS = 6, SEAZ = 2, shoreOf = n => [n * ZONE + 8, (n + 1) * ZONE - 8];
+// 0 on land, 1 when swimming, in between on the slope
+export const sea = d => { const n = Math.floor(d / ZONE); if (d < 0 || n % WORLDS !== SEAZ) return 0; const [a, b] = shoreOf(n); return Math.max(0, Math.min(1, Math.min(d - a, b - d) / 5)); };
+const nearShore = (a, b) => { for (let n = Math.floor(a / ZONE); n <= Math.floor(b / ZONE); n++) if (n % WORLDS === SEAZ) for (const [e, i, o] of [[shoreOf(n)[0], 14, 8], [shoreOf(n)[1], 8, 14]]) if (b > e - o && a < e + i) return true; return false; };
 export const INSANE = 29 * ZONE; // level 30: more lorries, longer buses, tighter gaps, more speed
 // starts brisk, climbs fast, and never quite stops climbing
 export const speedAt = d => 15 + 19 * (1 - Math.exp(-d / 1100)) + Math.min(6, d / 1500) + Math.max(0, Math.min(6, (d - INSANE) / 1200));
@@ -21,6 +26,7 @@ export class Run {
     this.board = 0; this.wait = 0; this.level = 1;
     this.gen = 45; this.safe = 0; this.busy = [0, 0, 0]; this.lastPower = 60;
   }
+  get swim() { return sea(this.d) > .5 && !this.flying && this.y < 2.2 && this.floor() < .05; }
   get flying() { return !!this.pw.wau; }
   get v() { return speedAt(this.d); }
   start(o) { return o.move ? o.d + o.move * Math.min(o.d - this.d, 70) : o.d; }
@@ -48,6 +54,7 @@ export class Run {
         len = Math.max(len, o.len + (o.ramp ? RAMP : 0));
         if (o.move) this.busy[l + 1] = d + o.len + 70 * o.move + 2;
       }
+      if (nearShore(d, d + o.len + (o.ramp ? RAMP : 0) + 70 * (o.move || 0))) { kinds[kinds.length - 1] = 'none'; continue; } // keep both beaches clear
       this.obs.push(o);
     }
     const sk = kinds[this.safe + 1], gap = v * (pat === 'rush' ? 1.5 : 1.22 - .32 * hard - .1 * Math.min(1, d / 5000) - (wild ? .05 + .05 * Math.min(1, (d - INSANE) / 8000) : 0));
@@ -55,7 +62,7 @@ export class Run {
     const zig = R();
     if (pat === 'rush') { let l = this.safe; for (let i = 0; i < 18; i++) { if (i % 6 === 5) l = l === 0 ? (zig < .5 ? -1 : 1) : 0; this.items.push({ k: 'coin', l, d: d - 4 + i * Math.max(1.9, v * .075), y: .6 }); } this.safe = l; }
     if (R() < .85 && pat !== 'rush') {
-      const add = (dd, y) => this.items.push({ k: 'coin', l: this.safe, d: dd, y });
+      const add = (dd, y) => this.items.push({ k: 'coin', l: this.safe, d: dd, y, u: sk === 'high' && sea(d) === 1 ? Math.exp(-(((dd - d - .5) / 3.2) ** 2)) * 1.7 : 0 });
       if (sk === 'low') for (let i = -2; i <= 2; i++) { const t = .333 + i * .13; add(d + i * .13 * v, .7 + JUMP * t - G / 2 * t * t); }
       else if (sk === 'ramp') for (let i = 0; i < 5; i++) add(d + RAMP + .8 + i * 1.9, ROOF + .7);
       else for (let i = 0; i < (pat === 'alley' ? 8 : 6); i++) add(d - 3 + i * 2, .6);

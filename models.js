@@ -517,7 +517,20 @@ export function pose(k, t, st, dt = .016) {
     B.position.y = Math.abs(Math.cos(a)) * .1 * run - sl * (bd > .5 ? .3 : lo) + lift; B.position.z = -fl * (u.bird ? .4 : .75); B.rotation.set(-.14 * run + sl * (bd > .5 ? .25 : 1.05) - air * .05, bd * 1.15 - lean * .7 + sin * .08 * run, lean + (u.bird ? sin * .12 * run : 0), 'YXZ');
     u.head.rotation.set(-sl * (bd > .5 ? .2 : .75), -bd * .95, 0); if (sl > .3 && bd > .5) B.scale.y = ease(B.scale.y, .62); else B.scale.y = ease(B.scale.y, 1);
   } else { const h = st.still ? 0 : Math.abs(Math.sin(a * .55)); B.position.y = h * .42 * run + lift; B.scale.set(1 + (1 - h) * .07 * run, 1 - (1 - h) * .1 * run, 1 + (1 - h) * .07 * run); B.rotation.set(sl * 1.25 - .1 * run, bd * .8, lean + Math.sin(a * .55) * .05 * run); B.position.z = -sl * .6; if (sl > .3) B.position.y += .16; }
+  if (st.swim > .01 && !st.board) swimming(u, t, st, a);
   if (st.board && rd.mode !== 'board') seated(u, rd, t, st, sl, bob);
+}
+// front crawl for people, paddling for animals, a dolphin arc in the air and a streamlined dive
+function swimming(u, t, st, a) {
+  const B = u.body, w = Math.min(1, st.swim), dv = st.dive || 0, up = st.air ? 1 : 0, tilt = st.tilt || 0, bob = Math.sin(t * 5.5) * .05 * (1 - up) * (1 - dv), lean = st.lean || 0, L = (o, k, v) => { o[k] += (v - o[k]) * w; }, turn = (o, x, y, z) => { L(o.rotation, 'x', x); L(o.rotation, 'y', y); L(o.rotation, 'z', z); };
+  B.scale.set(1, 1, 1);
+  if (u.kind === 'human') {
+    const p = -1.17 - (dv || up) * .22 + tilt, c = u.bird ? .62 : .95, y = -.24 + bob + up * .3 - dv * .1; B.rotation.order = 'YXZ'; turn(B, p, -lean * .9, lean * 1.1 + Math.sin(a * .5) * .16 * (1 - dv) * (1 - up)); L(B.position, 'y', y - c * Math.cos(p)); L(B.position, 'z', -c * Math.sin(p)); L(B.position, 'x', 0);
+    u.legs.forEach((l, i) => turn(l, dv || up ? Math.sin(a * 1.3) * .3 : Math.sin(a * 1.5 + i * PI) * .38, 0, (i ? 1 : -1) * .05)); if (w > .4) u.arms.forEach((m, i) => { const s = i ? 1 : -1; if (dv > .4 || up) m.rotation.set(PI - .1, 0, s * -.16); else m.rotation.set(-(a * .5 + i * PI) % (PI * 2), 0, s * .22); });
+    turn(u.head, .88 - dv * .45 - up * .3, Math.sin(a * .5) * .22 * (1 - dv) * (1 - up), 0);
+  } else if (u.kind === 'quad') {
+    L(B.position, 'y', -u.L * .98 - .08 + bob); turn(B, .2 + tilt * .9, -lean * .9, lean * 1.2); turn(u.head, .06 - tilt * .3, 0, 0); u.legs.forEach((l, i) => L(l.rotation, 'x', dv > .4 || up ? (i < 2 ? 1.2 : -1.2) : (i < 2 ? .35 : -.25) + Math.sin(a * .9 + i * 1.7) * .75)); if (u.tail) L(u.tail.rotation, 'x', .4 + Math.sin(a * .6) * .3);
+  } else { L(B.position, 'y', -.42 + bob * 2); turn(B, tilt * .9, 0, lean + Math.sin(a * .5) * .16); }
 }
 // how each body sits, stands or pokes out of the sunroof
 function seated(u, R, t, st, sl, bob) {

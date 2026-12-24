@@ -1,14 +1,16 @@
 // The scene: zones, lighting, shadows, camera and everything that moves.
 import { T, bend, rim, curved, GLOW, HALO, LIT, Kit, box, ball, inst } from './kit.js';
-import { LANE, RAMP, VIEW, ZONE, rng, speedAt } from './course.js';
+import { LANE, RAMP, VIEW, ZONE, rng, speedAt, sea as seaAt, shoreOf, SEAZ, WORLDS } from './course.js';
+import { boat, seaLow, seaHigh, SEA, reef, school, turtle, dolphin, ropes, shore, wakeKit, LEVEL, DEEP } from './ocean.js';
 import { character, pose, setRide, SKINS } from './models.js';
 import { RIDES } from './rides.js';
 import { truck, low, high, timun, wauKit, PW, SCN, arch, gate, vines, sea, hills, skyline, cloud } from './props.js';
 export { SKINS, RIDES };
-export const ZONES = ['kampung', 'pantai', 'pasar', 'hutan', 'bandar'], ZNAME = ['Kampung', 'Pantai', 'Pasar Malam', 'Hutan', 'Bandar'];
+export const ZONES = ['kampung', 'pantai', 'laut', 'pasar', 'hutan', 'bandar'], ZNAME = ['Kampung', 'Pantai', 'Laut', 'Pasar Malam', 'Hutan', 'Bandar'];
 const LOOK = {
   kampung: { top: '#1f8fe0', low: '#ffe9b8', ground: '#86cf4f', walk: '#e9c48a', road: '#ffffff', hemi: '#ffffff', under: '#a9c06a', sun: '#fff0c8', far: '#8fc9a0', cloud: '#ffffff', glow: '#fff3c4', rim: '#fff2c9', hi: 2.0, si: 2.7, sy: .52, hill: 1, city: 0 },
   pantai: { top: '#1a9be8', low: '#d9f6f2', ground: '#f6dfa4', walk: '#fff0cc', road: '#fff6e8', hemi: '#ffffff', under: '#e6cf98', sun: '#fff6dc', far: '#a5dbe2', cloud: '#ffffff', glow: '#ffffff', rim: '#ffffff', hi: 2.1, si: 2.8, sy: .7, hill: .35, city: 0 },
+  laut: { top: '#0f7fd8', low: '#c4f0f4', ground: '#f3dca2', walk: '#fff0cc', road: '#fff6e8', hemi: '#ffffff', under: '#7fd0d8', sun: '#fff6dc', far: '#8accdc', cloud: '#ffffff', glow: '#ffffff', rim: '#e6ffff', hi: 2.2, si: 2.8, sy: .62, hill: .3, city: 0 },
   pasar: { top: '#17123f', low: '#a3407c', ground: '#55407a', walk: '#8f6a96', road: '#a493c8', hemi: '#c3b0ff', under: '#8a4a62', sun: '#ffb68a', far: '#5a2c70', cloud: '#7a4a94', glow: '#ff9ac0', rim: '#ffb0e0', hi: 2.1, si: 1.5, sy: .3, hill: .4, city: .55 },
   hutan: { top: '#2f9d9a', low: '#d8f2c0', ground: '#4c9a4c', walk: '#9c8a5e', road: '#dfe6d2', hemi: '#efffe6', under: '#4f8a52', sun: '#fff3b0', far: '#6fb79a', cloud: '#eafff2', glow: '#fbffc8', rim: '#eaffb8', hi: 1.9, si: 2.4, sy: .6, hill: 1.35, city: 0 },
   bandar: { top: '#3d3a9c', low: '#ffa56e', ground: '#7a749c', walk: '#c6bcd4', road: '#e6d6e6', hemi: '#ffe0d0', under: '#6a5c92', sun: '#ffc490', far: '#a8628e', cloud: '#ffc4a4', glow: '#ffe08a', rim: '#ffc79a', hi: 2.0, si: 2.4, sy: .22, hill: 0, city: 1 },
@@ -30,6 +32,13 @@ const walkPaint = (g, w, h, R) => { g.fillStyle = '#f4efe6'; g.fillRect(0, 0, w,
 const groundPaint = (g, w, h, R) => { g.fillStyle = '#eeeeee'; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { const x = R() * w, y = R() * h, r = 14 + R() * 44; for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { const q = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); q.addColorStop(0, i % 2 ? 'rgba(255,255,255,.4)' : 'rgba(40,60,30,.13)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2); } } for (let i = 0; i < 420; i++) { g.fillStyle = i % 3 ? 'rgba(30,60,20,.16)' : 'rgba(255,255,255,.35)'; g.fillRect(R() * w, R() * h, 2, 3 + R() * 5); } };
 const kerbPaint = (g, w, h) => { g.fillStyle = '#fbf8f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#2d2a35'; g.fillRect(0, 0, w, h / 2); };
 
+// land disappears where the sea is, and the sea only shows there
+const seaR = { value: new T.Vector2(1e4, 1e4) };
+const clipSea = (mat, inside) => { const old = mat.onBeforeCompile; mat.onBeforeCompile = s => { old(s); s.uniforms.uSea = seaR; s.vertexShader = 'varying float vZw;\n' + s.vertexShader.replace('#include <project_vertex>', 'vZw = (modelMatrix * vec4(transformed, 1.)).z;\n#include <project_vertex>'); s.fragmentShader = 'varying float vZw;uniform vec2 uSea;\n' + s.fragmentShader.replace('void main() {', 'void main() {\nbool wet = vZw < uSea.x && vZw > uSea.y; if (' + (inside ? '!wet' : 'wet') + ') discard;'); }; mat.customProgramCacheKey = () => 'sea' + inside; return mat; };
+const wavePaint = (g, w, h, R) => { g.fillStyle = '#e4f7fa'; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { const x = R() * w, y = R() * h, r = 20 + R() * 46; for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { const q = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); q.addColorStop(0, i % 2 ? 'rgba(255,255,255,.5)' : 'rgba(20,110,150,.26)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2); } } };
+// bright net of light, tiles in both directions
+const netPaint = (g, w, h, R) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); const P = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) P.push([(i + .15 + R() * .7) * w / 5, (j + .15 + R() * .7) * h / 5]); const im = g.getImageData(0, 0, w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let a = 1e9, b = 1e9; for (const [px, py] of P) { let dx = Math.abs(px - x), dy = Math.abs(py - y); dx = Math.min(dx, w - dx); dy = Math.min(dy, h - dy); const q = Math.hypot(dx, dy); if (q < a) { b = a; a = q; } else if (q < b) b = q; } const v = Math.max(0, 1 - (b - a) / (w * .11)) ** 2.6 * 235; const k = (y * w + x) * 4; im.data[k] = v * .8; im.data[k + 1] = v * .97; im.data[k + 2] = v; } g.putImageData(im, 0, 0); };
+
 export class World {
   constructor(canvas) {
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -46,15 +55,19 @@ export class World {
     // ground
     const strip = (w, x, y, mat, tilt) => { const g = new T.PlaneGeometry(w, 176, 1, 70).rotateX(-Math.PI / 2); if (tilt) g.rotateZ(tilt); const m = new T.Mesh(g, mat); m.position.set(x, y, -68); m.frustumCulled = false; m.receiveShadow = true; s.add(m); return m; }, M = map => curved(new T.MeshLambertMaterial({ map }));
     this.tx = [[canvasTex(256, 256, groundPaint, 16, 176 / 10), 10], [canvasTex(512, 1024, roadPaint, 1, 176 / 28), 28], [canvasTex(128, 256, walkPaint, 1, 176 / 4), 4], [canvasTex(8, 64, kerbPaint, 1, 176 / 2.4), 2.4]];
-    this.gm = M(this.tx[0][0]); this.rm = M(this.tx[1][0]); this.wm = M(this.tx[2][0]); this.km = M(this.tx[3][0]); this.gm.color = this.L.ground; this.rm.color = this.L.road; this.wm.color = this.L.walk;
+    this.gm = M(this.tx[0][0]); this.rm = M(this.tx[1][0]); this.wm = M(this.tx[2][0]); this.km = M(this.tx[3][0]); this.gm.color = this.L.ground; this.rm.color = this.L.road; this.wm.color = this.L.walk; for (const m of [this.gm, this.rm, this.wm, this.km]) clipSea(m, false);
     strip(160, 0, -.05, this.gm); strip(7.5, 0, 0, this.rm); for (const q of [-1, 1]) { strip(1.9, q * 4.95, .2, this.wm); strip(.26, q * 3.88, .21, this.km); strip(.21, q * 3.75, .105, this.km, q * Math.PI / 2); strip(.25, q * 5.9, .08, this.wm, -q * Math.PI / 2); }
+    // sea: sandy bed, dancing light, clear water, glints
+    const wt = this.wt = canvasTex(256, 256, wavePaint, 14, 176 / 11), n1 = this.n1 = canvasTex(160, 160, netPaint, 20, 176 / 8), n2 = this.n2 = canvasTex(160, 160, netPaint, 34, 176 / 4.7); const bed = canvasTex(256, 256, groundPaint, 16, 176 / 10); this.tx.push([bed, 10]);
+    const lay = (y, o, C = T.MeshLambertMaterial, ro) => { const m = strip(160, 0, y, clipSea(curved(new C(o)), true)); if (ro) { m.renderOrder = ro; } this.sea.push(m); return m; }, add = { blending: T.AdditiveBlending, transparent: true, depthWrite: false }; this.sea = [];
+    lay(DEEP, { map: bed, color: '#ffe9b8' }); this.sl = lay(DEEP + .03, { map: n1, opacity: .34, ...add }, T.MeshBasicMaterial, -3); lay(LEVEL, { map: wt, color: '#12a3cf', transparent: true, opacity: .66, depthWrite: false }, T.MeshLambertMaterial, -2); lay(LEVEL + .015, { map: n2, opacity: .17, ...add }, T.MeshBasicMaterial, -1); for (const m of this.sea.slice(1, 2)) m.receiveShadow = false;
     this.proto = {}; this.free = {}; this.live = new Map(); this.sc = []; this.scGen = -22;
     this.coinM = timun().build().map(([g, m]) => { const i = new T.InstancedMesh(g, m, 180); i.frustumCulled = false; s.add(i); return i; });
     const inm = (geo, mat, n) => { const m = new T.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; s.add(m); return m; }, one = (x, y, z) => { const k = new Kit(); k.add(box(x, y, z), '#ffffff', 0, 0, 0, { glow: 1 }); return Kit.geo(k.g); };
     this.shine = inm(Kit.geo(new Kit().halo('#d8ff9a', 0, 0, 0, .85, 0, .36).h), HALO, 180);
     this.pm = inm(one(.09, .09, .09), GLOW, 130); for (let i = 0; i < 130; i++) this.pm.setColorAt(i, new T.Color('#fff')); this.parts = [];
     this.lm = inm(one(.03, .03, 5), curved(new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .4, blending: T.AdditiveBlending, depthWrite: false, fog: false })), 34); this.lines = Array.from({ length: 34 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (4.4 + (i * 1.7) % 5), y: .6 + (i * 2.3) % 7, z: -(i * 11) % 100 }));
-    this.croc = this.buaya(); s.add(this.croc); this.croc.visible = false; this.kite = wauKit(1).mesh(); s.add(this.kite); this.kite.visible = false;
+    this.croc = this.buaya(); s.add(this.croc); this.croc.visible = false; this.wake = wakeKit().mesh(); s.add(this.wake); this.wake.visible = false; this.kite = wauKit(1).mesh(); s.add(this.kite); this.kite.visible = false;
     this.blob = new T.Mesh(new T.CircleGeometry(.66, 24).rotateX(-Math.PI / 2), curved(new T.MeshBasicMaterial({ color: '#120d18', transparent: true, opacity: .2, depthWrite: false }))); s.add(this.blob);
     this.bub = new T.Mesh(ball(1.1, 24), new T.MeshLambertMaterial({ color: '#ffe0a8', emissive: '#6a4a20', transparent: true, opacity: .3, depthWrite: false })); s.add(this.bub); this.bub.visible = false;
     this.ghosts = new Map(); this.shake = 0; this.cx = 0; this.cy = 0; this.mix = 0; this.o = new T.Object3D(); this.vo = 0; this.spin = 0; this.kick = 0;
@@ -79,8 +92,9 @@ export class World {
   scenery(d) {
     if (this.scGen === null || d < this.scGen - VIEW - 60 || d > this.scGen + 40) { for (const e of this.sc) this.give(e.m); this.sc = []; this.scGen = Math.floor((d - 22) / 7.5) * 7.5; }
     while (this.scGen < d + VIEW + 5) {
-      const g = this.scGen, zi = Math.floor(Math.max(0, g) / ZONE) % 5, z = ZONES[zi], n = Math.round(g / 7.5), R = rng(n * 131 + 77), list = SCN[z], put = (m, dd) => this.sc.push({ m, d: dd });
+      const g = this.scGen, zi = Math.floor(Math.max(0, g) / ZONE) % ZONES.length, z = ZONES[zi], n = Math.round(g / 7.5), R = rng(n * 131 + 77), list = SCN[z], put = (m, dd) => this.sc.push({ m, d: dd });
       if (g >= ZONE && Math.floor(g / ZONE) !== Math.floor((g - 7.5) / ZONE)) put(this.take('gate', () => gate().build()), g);
+      if (z === 'laut') { this.seaside(g, n, R, put); this.scGen += 7.5; continue; }
       for (const side of [-1, 1]) {
         if (z === 'pantai' && side > 0) { put(this.take('sea', () => sea().build()), g); if (n % 5 === 0) { const m = this.take(z + 3, () => list[3]().build()); m.position.x = 8.4; put(m, g + 3); } continue; }
         const i = Math.floor(R() * list.length), out = z === 'bandar' && i < 4 ? 8.6 : z === 'pasar' ? 6.1 : z === 'hutan' && !i ? 9 : 7.7, m = this.take(z + i, () => list[i]().build()); m.position.x = side * (out + R() * 1.3); m.rotation.y = side < 0 ? Math.PI : 0; put(m, g + (side > 0 ? 3 : 0));
@@ -89,11 +103,26 @@ export class World {
       if (z === 'pasar' && n % 3 === 0) put(this.take('arch', () => arch().build()), g); if (z === 'hutan' && n % 5 === 2) put(this.take('vines', () => vines().build()), g);
       this.scGen += 7.5;
     }
-    this.sc = this.sc.filter(e => { if (e.d < d - 14) { this.give(e.m); return false; } e.m.position.z = -(e.d - d); this.cast(e.m, e.m.position.z); return true; });
+    this.sc = this.sc.filter(e => { if (e.d < d - 14) { this.give(e.m); return false; } e.m.position.z = -(e.d - d); if (e.go) e.go(e.m, this.t); if (!e.low) this.cast(e.m, e.m.position.z); return true; });
+  }
+  // one 7.5 m piece of open sea
+  seaside(g, n, R, put) {
+    const z = Math.floor(g / ZONE), [a, b] = shoreOf(z), inn = g > a + 9 && g < b - 9; if (Math.floor((g - 7.5) / ZONE) !== z) put(this.take('shoreIn', () => shore(1).build()), a); if (g + 7.5 >= (z + 1) * ZONE) put(this.take('shoreOut', () => shore(-1).build()), b);
+    if (g > a + 5 && g < b - 5) put(this.take('ropes', () => ropes().build()), g); if (!inn) return;
+    for (const s of [-1, 1]) {
+      if ((n + (s > 0)) % 2) { const v = Math.floor(R() * 5), m = this.take('reef' + v, () => reef(v).build()); m.position.set(s * (4.9 + R() * 1.6), DEEP, 0); m.rotation.y = R() * 6; put(m, g + R() * 3); this.sc[this.sc.length - 1].low = 1; }
+      if (R() < .62) { const i = [0, 0, 1, 1, 3, 3, 5, 5, 4, 2][Math.floor(R() * 10)], q = this.take('isle' + i, () => SEA[i]().build()); q.position.x = s * (i === 4 ? 6 + R() * 2 : i === 5 ? 10 + R() * 2 : 9 + R() * 4); q.rotation.y = s < 0 ? Math.PI : 0; const y0 = q.position.y, ph = R() * 6, sway = i === 1 || i === 4; put(q, g + 2); if (sway) this.sc[this.sc.length - 1].go = (m, t) => { m.position.y = y0 + Math.sin(t * 1.7 + ph) * .1; m.rotation.z = Math.sin(t * 1.3 + ph) * .07; }; }
+      if (!this.lite && R() < .34) { const i = [0, 0, 1, 5, 0, 1, 3, 2][Math.floor(R() * 8)], q = this.take('isle' + i, () => SEA[i]().build()); q.position.x = s * (19 + R() * 9); put(q, g + 4); }
+      const f = R(), ph = R() * 6, x0 = s * (2.2 + R() * 2.6); if (f < .4) { const i = Math.floor(R() * 3), q = this.take('school' + i, () => school(i).build()); put(q, g + 3); this.sc[this.sc.length - 1].go = (m, t) => { m.position.x = x0 + Math.sin(t * .8 + ph) * .8; m.position.y = -1.9 + Math.sin(t * 1.1 + ph) * .3; m.rotation.y = Math.cos(t * .8 + ph) * -.5; }; this.sc[this.sc.length - 1].low = 1; }
+      else if (f < .5) { const q = this.take('turtle', () => turtle().build()); put(q, g + 3); this.sc[this.sc.length - 1].go = (m, t) => { m.position.x = x0; m.position.y = -1.5 + Math.sin(t * 1.2 + ph) * .3; m.rotation.x = Math.cos(t * 1.2 + ph) * .2; m.rotation.z = Math.sin(t * 2.4) * .12; }; }
+      else if (f < .7) { const q = this.take('dolphin', () => dolphin().build()), X = s * (5.4 + R() * 2.4); put(q, g + 3); const e = this.sc[this.sc.length - 1], D = e.d; e.go = (m, t) => { const w = (t * .62 + ph) % 2, u = w * Math.PI; m.position.set(X, -1.2 + Math.sin(u) * 3, m.position.z - (w - .5) * 5); m.rotation.x = Math.cos(u) * 1.05; m.visible = w < 1; }; }
+    }
   }
   mood(d) {
-    const i = Math.floor(d / ZONE), q = Math.max(0, Math.min(1, ((d % ZONE) - ZONE + 60) / 60)), f = q * q * (3 - 2 * q), A = LOOK[ZONES[i % 5]], B = LOOK[ZONES[(i + 1) % 5]], t = this.tmp || (this.tmp = new T.Color()), L = this.L;
+    const i = Math.floor(d / ZONE), q = Math.max(0, Math.min(1, ((d % ZONE) - ZONE + 60) / 60)), f = q * q * (3 - 2 * q), A = LOOK[ZONES[i % ZONES.length]], B = LOOK[ZONES[(i + 1) % ZONES.length]], t = this.tmp || (this.tmp = new T.Color()), L = this.L;
     for (const c of COLS) L[c].set(A[c]).lerp(t.set(B[c]), f); const N = {}; for (const c of NUMS) N[c] = A[c] + (B[c] - A[c]) * f;
+    let zn = Math.floor(Math.max(0, d - 30) / ZONE); while (zn % WORLDS !== SEAZ) zn++; const [sa, sb] = shoreOf(zn), on = sa - d < VIEW + 40; seaR.value.set(on ? d - sa : 1e4, on ? d - sb : 1e4); for (const m of this.sea) m.visible = on; if (this.lite) this.sl.visible = false;
+    if (on) { const t = this.t; this.wt.offset.set(Math.sin(t * .2) * .02, (d % 11) / 11 + t * .02); this.n1.offset.set(Math.sin(t * .5) * .04 + t * .015, (d % 8) / 8 + t * .03); this.n2.offset.set(-t * .03, (d % 4.7) / 4.7 + Math.sin(t * .6) * .08); }
     this.s.fog.color.copy(L.low); this.hemi.color.copy(L.hemi); this.hemi.groundColor.copy(L.under); this.sun.color.copy(L.sun); this.hemi.intensity = N.hi; this.sun.intensity = N.si;
     this.sky.uniforms.p.value.set(.34 - bend.value.x * 120, N.sy); this.cm.color.copy(L.cloud); this.cm.emissive.copy(L.low).multiplyScalar(.25);
     this.hillA.material.color.copy(L.far).lerp(L.low, .55); this.hillB.material.color.copy(L.far).lerp(L.low, .22); this.city.material.color.copy(L.far).lerp(L.low, .25);
@@ -108,8 +137,14 @@ export class World {
     g.x += (p.lane * LANE - g.x) * Math.min(1, dt * 16); g.y += (p.y - g.y) * Math.min(1, dt * 16); return g;
   }
   ghost(p, run, dt) {
-    const g = this.track(p, dt), z = -(g.d - run.d), f = p.f | 0; g.k.visible = z < 5 && z > -95; if (!g.k.visible) return null; g.k.position.set(g.x, g.y, z); pose(g.k, this.t, { air: f & 2, slide: f & 1, board: f & 4, shoes: f & 64, rate: 9 + speedAt(p.d) * .42 }, dt); g.k.rotation.z = p.dead ? 1.4 : 0;
+    const g = this.track(p, dt), z = -(g.d - run.d), f = p.f | 0; g.k.visible = z < 5 && z > -95; if (!g.k.visible) return null; g.k.position.set(g.x, g.y, z); pose(g.k, this.t, { air: f & 2, slide: f & 1, board: f & 4, shoes: f & 64, ...this.afloat(g, g.k, seaAt(g.d) * (!(f & 16) && (f & 2 || g.y < .15) ? 1 : 0), f & 1 && !(f & 2), g.y, dt, f & 4), rate: 9 + speedAt(p.d) * .42 }, dt); g.k.rotation.z = p.dead ? 1.4 : 0;
     const v = this.tv || (this.tv = new T.Vector3()); v.set(g.x, g.y + 2.5, z).applyMatrix4(this.cam.matrixWorldInverse); const bz = Math.min(0, v.z + 10); v.x += bend.value.x * bz * bz; v.y += bend.value.y * bz * bz; if (v.z > -1) return null; v.applyMatrix4(this.cam.projectionMatrix); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
+  }
+  // swimming state of one runner: eases in and out of the water, and under it for a dive
+  afloat(m, obj, wet, down, y, dt, board) {
+    m.sw = (m.sw || 0) + (wet - (m.sw || 0)) * Math.min(1, dt * 9); const was = m.dv || 0; m.dv = was + ((down && wet > .5 ? 1 : 0) - was) * Math.min(1, dt * 13); const vy = Math.max(-9, Math.min(9, (y - (m.oy === undefined ? y : m.oy)) / Math.max(.004, dt))); m.oy = y;
+    const tilt = Math.max(-.85, Math.min(.85, vy * .075 - (m.dv - was) / Math.max(.004, dt) * .13)); m.tl = (m.tl || 0) + (tilt - (m.tl || 0)) * Math.min(1, dt * 14);
+    const big = obj.userData.board && obj.userData.board.userData.big; obj.position.y += -m.dv * (board ? big ? 2.5 : 2.3 : 1.45) + (board ? m.sw * (-.1 + Math.sin(this.t * 6) * .04) * (y < .2 ? 1 : 0) : 0); return { swim: m.sw, dive: m.dv, tilt: m.tl };
   }
   // draws one frame. mode: 'menu' | 'run' | 'over' | 'watch'
   draw(run, mode, dt) {
@@ -117,29 +152,33 @@ export class World {
     const seen = new Set(), O = this.o;
     for (const o of run.obs) {
       const s = run.start(o); if (s > d + VIEW) continue; seen.add(o); let m = this.live.get(o);
+      const wet = seaAt(o.d) > 0; if (!m && wet) { m = o.len ? this.take('b' + o.skin + '_' + o.len + (o.ramp ? 'r' : ''), () => boat(o.skin, o.len, o.ramp)) : this.take('w' + o.k + o.skin, () => (o.k === 'low' ? seaLow : seaHigh)(o.skin)); this.live.set(o, m); }
       if (!m) { m = o.len ? this.take('t' + o.skin + '_' + o.len + (o.ramp ? 'r' : ''), () => truck(o.skin, o.len, o.ramp)) : this.take(o.k + o.skin, () => (o.k === 'low' ? low : high)(o.skin)); this.live.set(o, m); }
-      const z = -(s - d); m.position.set(o.l * LANE, 0, z); if (o.roll) { const q = Math.max(-1.5, Math.min(38, o.d - d)); m.position.x += o.roll * q * .12; m.position.y = .5 + Math.abs(Math.sin(q * .16)) * .5 * Math.min(1, Math.max(0, q / 12)); m.rotation.set(-q * .3, 0, -o.roll * q * .24); }
+      const z = -(s - d); m.position.set(o.l * LANE, 0, z); if (wet) { if (o.k === 'low' || (o.len && !o.ramp)) m.position.y = Math.sin(this.t * 2.2 + o.d) * .05; if (o.roll) { const q = Math.max(-2.5, Math.min(38, o.d - d)); m.position.x += o.roll * q * .12; m.rotation.set(0, (o.roll > 0 ? 0 : Math.PI) + Math.sin(this.t * 7) * .16, 0); } } else if (o.roll) { const q = Math.max(-1.5, Math.min(38, o.d - d)); m.position.x += o.roll * q * .12; m.position.y = .5 + Math.abs(Math.sin(q * .16)) * .5 * Math.min(1, Math.max(0, q / 12)); m.rotation.set(-q * .3, 0, -o.roll * q * .24); }
       this.cast(m, z + (o.len ? 9 : 0));
     }
     let n = 0;
     for (const i of run.items) {
       const x = i.x === undefined ? i.l * LANE : i.x, z = -(i.d - d); if (z < -VIEW || i.got) continue;
-      if (i.k === 'coin') { if (n < 180) { O.position.set(x, i.y + Math.sin(this.t * 3 + i.d * .3) * .05, z); O.rotation.set(0, this.t * 3.4 + i.d * .14, 0); O.scale.setScalar(1); O.updateMatrix(); for (const c of this.coinM) c.setMatrixAt(n, O.matrix); O.rotation.set(0, 0, 0); O.updateMatrix(); this.shine.setMatrixAt(n, O.matrix); n++; } }
+      if (i.k === 'coin') { if (n < 180) { O.position.set(x, i.y - (i.u || 0) + Math.sin(this.t * 3 + i.d * .3) * .05, z); O.rotation.set(0, this.t * 3.4 + i.d * .14, 0); O.scale.setScalar(1); O.updateMatrix(); for (const c of this.coinM) c.setMatrixAt(n, O.matrix); O.rotation.set(0, 0, 0); O.updateMatrix(); this.shine.setMatrixAt(n, O.matrix); n++; } }
       else { seen.add(i); let m = this.live.get(i); if (!m) { m = this.take('p' + i.k, () => PW[i.k]().build()); this.live.set(i, m); } m.position.set(x, i.y + .3 + Math.sin(this.t * 4) * .12, z); m.rotation.y = Math.sin(this.t * 2.4) * .7; m.scale.setScalar(1.35); this.cast(m, z); }
     }
     for (const c of [...this.coinM, this.shine]) { c.count = n; c.instanceMatrix.needsUpdate = true; }
     for (const [o, m] of this.live) if (!seen.has(o)) { this.give(m); this.live.delete(o); }
     // the runner
     const lean = Math.max(-.35, Math.min(.35, (run.x - run.lane * LANE) * .22)), board = run.board > 0; me.position.set(run.x, run.y, 0); this.spin = Math.max(0, this.spin - dt * 1.6);
+    const fl0 = run.flying ? 0 : run.floor(), wet = live || mode === 'over' ? seaAt(d) * (!run.flying && fl0 < .05 ? 1 : 0) : 0, W0 = this.afloat(this.me.userData, me, wet, run.slide > 0 && run.grounded && live, run.y, dt, board);
     if (mode === 'over') { this.fall = Math.min(1, (this.fall || 0) + dt * 3.2); me.rotation.x = 0; me.rotation.z = this.fall * 1.45; me.position.y = run.y + Math.sin(this.fall * Math.PI) * .9; me.position.z = this.fall * 1.1; if (me.userData.board) me.userData.board.visible = false; }
-    else { this.fall = 0; me.rotation.set(0, mode === 'menu' ? this.spin ** 2 * 7 : 0, 0); pose(me, this.t, mode === 'menu' ? (this.showRide ? { board: 1, rate: .001, still: 1 } : { idle: 1 }) : { air: !run.grounded, slide: run.slide > 0, board, shoes: !!run.pw.shoes, lean, rate: 9 + v * .42 }, dt); }
+    else { this.fall = 0; me.rotation.set(0, mode === 'menu' ? this.spin ** 2 * 7 : 0, 0); pose(me, this.t, mode === 'menu' ? (this.showRide ? { board: 1, rate: .001, still: 1 } : { idle: 1 }) : { air: !run.grounded, slide: run.slide > 0, board, shoes: !!run.pw.shoes, lean, rate: 9 + v * .42, ...W0 }, dt); }
     me.visible = !(live && run.inv > 0 && !run.flying && Math.floor(this.t * 14) % 2);
-    const fl = run.flying ? 0 : run.floor(); this.blob.position.set(run.x, fl + .04, me.position.z); this.blob.scale.setScalar(Math.max(.35, 1 - Math.max(0, run.y - fl) * .16)); this.blob.material.opacity = this.sun.castShadow ? .2 : .42;
+    const fl = run.flying ? 0 : run.floor(); this.blob.position.set(run.x, fl + .04, me.position.z); this.blob.scale.setScalar(Math.max(.35, 1 - Math.max(0, run.y - fl) * .16)); this.blob.material.opacity = this.sun.castShadow ? .2 : .42; if (wet > .5) { this.blob.position.y = LEVEL + .03; this.blob.visible = run.y > .2; } else this.blob.visible = true;
     this.kite.visible = !!run.pw.wau; if (run.pw.wau) { this.kite.position.set(run.x, run.y + 3.1, -.6); this.kite.rotation.set(-.35, 0, Math.sin(this.t * 3) * .1); }
     this.bub.visible = !!run.pw.shield && live; if (this.bub.visible) { this.bub.position.set(run.x, run.y + 1, 0); this.bub.scale.setScalar(1 + Math.sin(this.t * 5) * .03); }
-    if (live && run.grounded && (this.dust = (this.dust || 0) - dt) <= 0) { this.dust = board ? .035 : .13; if (board) this.burst(run.x + (Math.random() - .5) * .5, run.y + .08, .8, ['#ffcf3a', '#fff5df', '#ff8a3c'], 1, 1.5, .8); else this.burst(run.x + (Math.random() - .5) * .3, run.y + .05, .4, ['#efe2c8'], 1, .9, .5); }
+    this.wake.visible = wet > .5 && live && run.grounded && W0.dive < .5; if (this.wake.visible) { const q = 1 + Math.sin(this.t * 14) * .06; this.wake.position.set(run.x, LEVEL + .02, board ? .5 : 0); this.wake.scale.set(board ? 1.7 : q, 1, (board ? 1.7 : 1) * (2 - q)); this.wake.rotation.y = lean * .8; }
+    if (wet > .5 && live) { if ((this.dust = (this.dust || 0) - dt) <= 0) { this.dust = board ? .03 : .05; const dv = W0.dive > .5; if (dv) this.burst(run.x + (Math.random() - .5) * .6, -1.1, .3, ['#e6fbff', '#ffffff'], 1, .6, 1.5); else if (run.grounded) for (const s of [-1, 1]) this.burst(run.x + s * (board ? .7 : .35), .02, board ? .9 : .5, ['#ffffff', '#d8f6ff', '#9fe3f2'], 1, board ? 2 : 1.2, board ? 1 : .7); } }
+    else if (live && run.grounded && (this.dust = (this.dust || 0) - dt) <= 0) { this.dust = board ? .035 : .13; if (board) this.burst(run.x + (Math.random() - .5) * .5, run.y + .08, .8, ['#ffcf3a', '#fff5df', '#ff8a3c'], 1, 1.5, .8); else this.burst(run.x + (Math.random() - .5) * .3, run.y + .05, .4, ['#efe2c8'], 1, .9, .5); }
     const want = mode === 'over' ? 2.9 : mode === 'run' && (run.wobble > 0 || run.time < 2.2) ? 3.6 : 9; this.crocZ = (this.crocZ || 9) + (want - (this.crocZ || 9)) * Math.min(1, dt * (want > 5 ? 1.2 : 5));
-    this.croc.visible = this.crocZ < 7.5 && mode !== 'menu' && mode !== 'watch' && !run.flying; if (this.croc.visible) { const a = this.t * 11; this.croc.position.set(run.x * .85, Math.abs(Math.sin(a)) * .12, this.crocZ + (board && me.userData.board.userData.big ? 1.7 : 0)); this.croc.userData.jaw.rotation.x = .18 + Math.abs(Math.sin(this.t * 9)) * .4; this.croc.rotation.z = Math.sin(a) * .06; this.croc.userData.arms.forEach((m, i) => m.rotation.x = Math.sin(a + i * 3.14) * .9); }
+    this.croc.visible = this.crocZ < 7.5 && mode !== 'menu' && mode !== 'watch' && !run.flying; if (this.croc.visible) { const a = this.t * 11; this.croc.position.set(run.x * .85, Math.abs(Math.sin(a)) * .12 - seaAt(d) * .42, this.crocZ + (board && me.userData.board.userData.big ? 1.7 : 0)); this.croc.userData.jaw.rotation.x = .18 + Math.abs(Math.sin(this.t * 9)) * .4; this.croc.rotation.z = Math.sin(a) * .06; this.croc.userData.arms.forEach((m, i) => m.rotation.x = Math.sin(a + i * 3.14) * .9); }
     let q = 0; this.parts = this.parts.filter(p => (p.t -= dt) > 0);
     for (const p of this.parts) { p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt + v * dt * .3; O.position.set(p.x, p.y, p.z); O.rotation.set(p.t * 9, p.t * 7, 0); O.scale.setScalar(Math.min(1.2, p.t * 2.4)); O.updateMatrix(); this.pm.setMatrixAt(q, O.matrix); this.pm.setColorAt(q++, p.c); } this.pm.count = q; this.pm.instanceMatrix.needsUpdate = true; this.pm.instanceColor.needsUpdate = true;
     // speed lines

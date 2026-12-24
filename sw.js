@@ -1,5 +1,5 @@
-const V = 'kancil-dash-15';
-const FILES = ['./', 'index.html', 'main.js', 'world.js', 'kit.js', 'models.js', 'rides.js', 'props.js', 'course.js', 'net.js', 'audio.js', 'voice.js', 'peerjs.min.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'three.min.js', 'bagel.woff2', 'thumbs.webp', 'rides.webp'];
+const V = 'kancil-dash-16';
+const FILES = ['./', 'index.html', 'main.js', 'world.js', 'kit.js', 'models.js', 'rides.js', 'ocean.js', 'props.js', 'course.js', 'net.js', 'audio.js', 'voice.js', 'peerjs.min.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'three.min.js', 'bagel.woff2', 'thumbs.webp', 'rides.webp'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const old = (await caches.keys()).filter(n => n.startsWith('kancil-dash') && n !== V); await Promise.all(old.map(n => caches.delete(n))); await self.clients.claim();

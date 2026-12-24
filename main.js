@@ -61,17 +61,18 @@ document.addEventListener('pointerup', () => { const first = wake(); if (first &
 /* ---------- starting and ending a run ---------- */
 function begin(seed, skinId) {
   world.showRide = false; world.setSkin(skinId === undefined ? save.skin : skinId); world.setRide(save.ride); rideIcon($('rdi'), save.ride); world.reset(); run = new Run(seed, event); run.fill();
-  view = target = null; $('watch').hidden = true; $('ride').hidden = false; voiceUI(); setTempo(1); world.pick = 0; if (room) room.busy(0); revives = 0; endT = 0; state = 'count'; count = 3.2; show(null); $('hud').hidden = false; $('pauseBtn').hidden = mode === 'online'; $('rank').replaceChildren(); music(false); setTimeout(() => state !== 'menu' && music(true), 3200);
+  view = target = null; $('watch').hidden = true; $('ride').hidden = false; voiceUI(); setTempo(1); world.pick = 0; if (room) room.busy(0); revives = 0; endT = 0; swimHint = 0; state = 'count'; count = 3.2; show(null); $('hud').hidden = false; $('pauseBtn').hidden = mode === 'online'; $('rank').replaceChildren(); music(false); setTimeout(() => state !== 'menu' && music(true), 3200);
 }
 $('play').onclick = () => { mode = 'solo'; save.runs++; keep(); begin(1 + Math.floor(Math.random() * 4e9)); };
+let swimHint = 0;
 function event(e, o) {
-  sfx(e); const x = run.x, y = run.y;
+  const x = run.x, y = run.y, wet = run.swim; if (wet && (e === 'jump' || e === 'land' || e === 'slide' || e === 'boing')) { sfx(e === 'slide' ? 'dive' : 'splash'); world.burst(x, .05, -.1, ['#ffffff', '#d8f6ff', '#8fdcf0'], e === 'slide' ? 10 : 16, 2.6, 1.25); if (e === 'land') return; } else sfx(e);
   if (e === 'coin') world.burst(x, y + .8, -.4, ['#c9f28a', '#2f8a3a'], 3, 2);
   else if (e === 'power') { world.burst(x, y + 1, 0, ['#ffcf3a', '#fff', '#ef7fa8'], 16, 4); say(NAMES[o], 1); }
   else if (e === 'boing') world.burst(x, y + .1, .2, ['#c9ff3a', '#ff3d8b', '#ffffff'], 12, 3);
   else if (e === 'board') { world.burst(x, y + .2, 0, ['#ffcf3a', '#fff', '#5ad1c4'], 18, 4); const r = world.me.userData.board.userData; if (r.sound) sfx(r.sound); say(RIDES[save.ride].name + '!', .9); }
   else if (e === 'boardbreak') { world.shake = .9; world.burst(x, y + .4, 0, ['#ffcf3a', '#c08a4e', '#fff5df', '#d6352f'], 34, 5); say('Saved by your ride!', 1); }
-  else if (e === 'level') { say(o === 30 ? 'Level 30: Mode Gila!' : 'Level ' + o + ': ' + ZNAME[(o - 1) % 5], o === 30 ? 2.6 : 1.6); if (o === 30) { world.shake = 1; sfx('honk'); } setTempo(1 + Math.min(.5, (o - 1) * .07) + (o >= 30 ? .12 : 0)); }
+  else if (e === 'level') { say(o === 30 ? 'Level 30: Mode Gila!' : 'Level ' + o + ': ' + ZNAME[(o - 1) % ZNAME.length], o === 30 ? 2.6 : 1.6); if ((o - 1) % ZNAME.length === 2) swimHint = 1.5; if (o === 30) { world.shake = 1; sfx('honk'); } setTempo(1 + Math.min(.5, (o - 1) * .07) + (o >= 30 ? .12 : 0)); }
   else if (e === 'bump') { world.shake = .7; }
   else if (e === 'shieldbreak') { world.shake = .8; world.burst(x, y + 1, 0, ['#8a5a34', '#fffaf0'], 26, 5); }
   else if (e === 'land' && run.slide <= 0) world.burst(x, y + .05, .2, ['#d9c7a8'], 4, 1.6);
@@ -204,8 +205,9 @@ function frame(now) {
 function tick(dt) {
   if (state === 'count') { const b = Math.ceil(count); count -= dt; const n = Math.ceil(count); if (count <= 0) { state = 'run'; say('Lari!', .7, true); sfx('go'); hintT = (save.seen2 || 0) < 2 && run.d < 1 ? 11 : 0; if (hintT) { save.seen2 = (save.seen2 || 0) + 1; keep(); } } else if (n !== b || $('big').hidden) { say(String(Math.min(3, n)), 1.2, true); if (n <= 3) sfx('tick'); } }
   if (state === 'run') {
-    if (run.grounded && run.board <= 0 && run.slide <= 0 && (stepT -= dt) <= 0) { stepT = 3.6 / (run.v + 4); sfx('step'); }
+    if (run.grounded && run.board <= 0 && run.slide <= 0 && (stepT -= dt) <= 0) { stepT = 3.6 / (run.v + 4); sfx(run.swim ? 'stroke' : 'step'); if (run.swim) stepT *= 1.8; }
     let t = dt; while (t > 0 && !run.dead) { const s = Math.min(t, 1 / 60); run.step(s); t -= s; }
+    if (swimHint > 0 && (swimHint -= dt) <= 0) say('Swim! Swipe down to dive', 1.8);
     if (hintT > 0) { hintT -= dt; if (hintT < 10.3 && sayT <= 0) { const h = hintT > 7.8 ? 'Swipe left or right' : hintT > 5.2 ? 'Swipe up to jump' : hintT > 2.6 ? 'Swipe down to slide' : 'Double tap: your ride'; $('big').textContent = h; $('big').className = 'd msg'; $('big').hidden = false; if (hintT <= 0) $('big').hidden = true; } }
     if (mode === 'online' && room && !run.dead) { room.me.d = run.d; if ((netT -= dt) <= 0) { netT = .12; room.pos({ d: run.d, lane: run.x / 2.3, y: run.y, f: run.flags() }); } }
   }
