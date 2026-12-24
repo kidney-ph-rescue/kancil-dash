@@ -71,7 +71,9 @@ export class Arena {
     for (const p of this.pl) this.place(p, this.spawn(p)); this.hud(); this.resize(); ctx.say(S.title, 1.5, true);
   }
   get play() { return this.clock >= 0 && !this.fin; }
-  place(p, s) { p.x = s[0]; p.y = s[1]; p.z = s[2]; p.yaw = p.face = p.rot = s[3] || 0; p.pitch = 0; p.vx = p.vy = p.vz = p.kx = p.kz = 0; p.rx = null; p.g.rotation.y = p.rot; p.gnd = 1; }
+  // the closest free spot, so nobody ever starts inside a block
+  open(x, y, z) { if (!this.sol.hits(x, y + .05, z, R0 + .12)) return [x, z]; for (let r = .5; r < 9; r += .5) for (let i = 0; i < 16; i++) { const a = i / 8 * PI, u = x + Math.sin(a) * r, v = z + Math.cos(a) * r; if (Math.abs(u) < (this.half || 1e9) - 1 && Math.abs(v) < (this.half || 1e9) - 1 && !this.sol.hits(u, y + .05, v, R0 + .12)) return [u, v]; } return [x, z]; }
+  place(p, s) { [p.x, p.z] = this.open(s[0], s[1], s[2]); p.y = s[1]; p.yaw = p.face = p.rot = s[3] || 0; p.pitch = 0; p.vx = p.vy = p.vz = p.kx = p.kz = 0; p.rx = null; p.g.rotation.y = p.rot; p.gnd = 1; }
   spawn(p) { return [0, 0, 0, 0]; }
   ground() { return 0; } // height of the endless floor, or -1e9 for none
   /* ---------- moving ---------- */
