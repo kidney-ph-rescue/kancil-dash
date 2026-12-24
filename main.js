@@ -9,7 +9,7 @@ const save = Object.assign({ best: 0, bank: 0, own: [0], skin: 0, rides: [0], ri
 const keep = () => { try { localStorage.setItem('kancildash', JSON.stringify(save)); } catch (e) {} };
 const SCREENS = ['menu', 'pick', 'friends', 'lobby', 'turnset', 'pass', 'paused', 'over'];
 const show = id => { for (const s of SCREENS) $(s).hidden = s !== id; };
-SKINS.forEach((s, i) => { if (!s.cost && !save.own.includes(i)) save.own.push(i); }); RIDES.forEach((s, i) => { if (!s.cost && !save.rides.includes(i)) save.rides.push(i); });
+SKINS.forEach((s, i) => { if (!s.cost && !save.own.includes(i)) save.own.push(i); }); if (!save.v14) { save.v14 = 1; save.rides = save.rides.filter(i => i !== 1); if (save.ride === 1) save.ride = 0; } RIDES.forEach((s, i) => { if (!s.cost && !save.rides.includes(i)) save.rides.push(i); });
 const world = new World($('c')); world.setRide(save.ride);
 const NAMES = { magnet: 'Magnet', shield: 'Coconut shield', double: 'Double score', wau: 'Wau flight', shoes: 'High jump' };
 
