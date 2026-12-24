@@ -57,6 +57,24 @@ export function sfx(n) {
     case 'roll': noise(t, 2.1, .3, 150, .9, 'lowpass', 260); tone(130, t, .09, 'sine', .4, 70); break;
     case 'pins': for (let i = 0; i < 9; i++) { const d = i * .032 + Math.random() * .03; tone(780 + Math.random() * 900, t + d, .07, 'triangle', .24, 500); noise(t + d, .05, .42, 1900 + Math.random() * 1700, 1.6); } tone(120, t, .2, 'sine', .5, 60); break;
     case 'pin': tone(900 + Math.random() * 500, t, .06, 'triangle', .2, 560); noise(t, .04, .3, 2500, 1.6); break;
+    case 'b0': noise(t, .07, .5, 2200, .8, 'bandpass', 700); tone(520, t, .07, 'square', .13, 170); break;
+    case 'b1': noise(t, .07, .5, 1700, .7, 'bandpass', 500); tone(330, t, .07, 'square', .15, 110); break;
+    case 'b2': noise(t, .05, .36, 2600, .8, 'bandpass', 900); tone(460, t, .05, 'square', .11, 180); break;
+    case 'b3': noise(t, .22, .9, 1200, .5, 'lowpass', 260); tone(170, t, .16, 'square', .24, 50); break;
+    case 'b4': noise(t, .3, .8, 2600, .6, 'bandpass', 400); tone(760, t, .22, 'sawtooth', .17, 90); break;
+    case 'reload': noise(t, .04, .4, 2400, 1.6); noise(t + .16, .05, .5, 1300, 1.4); tone(420, t + .16, .05, 'square', .09); break;
+    case 'ouch': tone(300, t, .1, 'square', .2, 130); noise(t, .06, .4, 700); break;
+    case 'pop': tone(260, t, .13, 'sine', .5, 900); noise(t + .05, .12, .4, 2600, .8); break;
+    case 'boom': noise(t, .6, 1, 700, .4, 'lowpass', 60); tone(110, t, .45, 'sine', .7, 34); break;
+    case 'ping': tone(1250, t, .05, 'triangle', .45, 900); noise(t, .025, .5, 3600, 1.6); break;
+    case 'pong': tone(760, t, .05, 'triangle', .42, 560); noise(t, .02, .3, 2600, 1.6); break;
+    case 'kick': tone(190, t, .12, 'sine', .7, 70); noise(t, .06, .6, 1100, .8); break;
+    case 'clack': tone(1900, t, .035, 'triangle', .35, 1300); noise(t, .02, .45, 4200, 1.4); break;
+    case 'rail': tone(240, t, .07, 'sine', .4, 130); break;
+    case 'pocket': tone(180, t, .16, 'sine', .55, 60); noise(t + .05, .2, .3, 500, .8, 'lowpass'); break;
+    case 'parry': tone(1560, t, .22, 'triangle', .35, 1240); tone(2350, t, .16, 'square', .07, 1900); noise(t, .05, .5, 5200, 1.4); break;
+    case 'spook': tone(420, t, .7, 'sine', .3, 170); tone(430, t, .7, 'triangle', .12, 180); break;
+    case 'heart': tone(70, t, .12, 'sine', .8, 45); tone(66, t + .17, .12, 'sine', .6, 42); break;
     case 'tap': tone(560, t, .06, 'triangle', .24, 820); break;
   }
 }
