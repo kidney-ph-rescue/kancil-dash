@@ -102,7 +102,7 @@ export class Room {
   }
   send(o) { if (this.m) this.m.send(this.base + this.id, JSON.stringify(o)); }
   hello(ask) {
-    const p = this.me, o = { t: 'hi', n: p.name, s: p.skin, h: p.host ? 1 : 0, r: p.racing, d: +p.d.toFixed(1), x: p.dead ? 1 : 0, v: p.v || '', m: p.m ? 1 : 0 };
+    const p = this.me, o = { t: 'hi', n: p.name, s: p.skin, h: p.host ? 1 : 0, r: p.racing, d: +p.d.toFixed(1), x: p.dead ? 1 : 0, v: p.v || '', m: p.m ? 1 : 0, b: p.b || 0 };
     if (ask) o.q = 1;
     if (p.host && this.seed) { o.R = this.round; o.S = this.seed; o.A = Date.now() - this.startedAt; }
     this.send(o);
@@ -121,9 +121,9 @@ export class Room {
     }
     p.seen = Date.now();
     if (o.t === 'hi') {
-      p.name = cleanName(o.n); p.skin = num(o.s, 0, 99) | 0; p.host = !!o.h;
+      p.name = cleanName(o.n); p.skin = num(o.s, 0, 9999) | 0; p.host = !!o.h;
       p.racing = num(o.r, 0, 1e6);
-      p.v = String(o.v || '').replace(/[^a-z0-9]/g, '').slice(0, 8); p.m = !!o.m;
+      p.v = String(o.v || '').replace(/[^a-z0-9]/g, '').slice(0, 8); p.m = !!o.m; p.b = num(o.b, 0, 2) | 0;
       if (o.x && p.racing === this.round) { p.dead = true; p.d = num(o.d, 0, 1e6); }
       if (o.q) this.hello();
       if (p.host && this.me.host && p.id < this.id) this.me.host = false;
@@ -135,7 +135,7 @@ export class Room {
     } else if (o.t === 'go' && p.host) {
       if (num(o.R, 0, 1e6) > this.round) { this.round = num(o.R, 0, 1e6); this.begin(num(o.S, 1, 4294967295)); }
     } else if (o.t === 'p') {
-      const nd = num(o.d, 0, 1e6); if (nd > p.d + .5) p.moved = Date.now(); p.d = nd; p.lane = num(o.l, -1, 1); p.y = num(o.y, 0, 9); p.f = num(o.f, 0, 127) | 0; p.at = performance.now();
+      const nd = num(o.d, 0, 1e6); if (nd > p.d + .5) p.moved = Date.now(); p.d = nd; p.lane = num(o.l, -1, 1); p.y = num(o.y, 0, 9); p.f = num(o.f, 0, 255) | 0; p.at = performance.now();
       p.racing = num(o.r, 0, 1e6); p.dead = false;
     } else if (o.t === 'x') {
       p.d = num(o.d, 0, 1e6); p.racing = num(o.r, 0, 1e6); p.dead = true; this.cb.onChange();
@@ -147,6 +147,7 @@ export class Room {
     this.me.racing = this.round; this.inRace = new Set([...this.players.keys()]);
     this.cb.onStart(seed);
   }
+  busy(b) { if (this.me.b === b) return; this.me.b = b; this.hello(); } // 1 = choosing a character, 2 = reading the results
   dress(skin) { this.me.skin = skin; this.hello(); }
   alive() { return this.racers().filter(p => !p.me && !p.dead); }
   start() {

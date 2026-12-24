@@ -7,8 +7,9 @@ export function rng(a) {
 export const speedAt = d => 15 + 19 * (1 - Math.exp(-d / 1100)) + Math.min(6, d / 1500);
 export const BOARD_TIME = 20, BOARD_WAIT = 25;
 const G = 36, JUMP = 12, HIGH = 17.6; // spring shoes clear banners and reach lorry roofs
-export const POWERS = ['magnet', 'shield', 'double', 'wau', 'shoes'];
-export const POWER_TIME = { magnet: 10, shield: 20, double: 12, wau: 6, shoes: 12 };
+export const POWERS = ['magnet', 'shield', 'double', 'wau', 'shoes', 'rocket'];
+export const POWER_TIME = { magnet: 10, shield: 20, double: 12, wau: 6, shoes: 12, rocket: 4.5 };
+export const BOOST = 1.9;
 
 export class Run {
   constructor(seed, on = () => {}) {
@@ -20,7 +21,8 @@ export class Run {
     this.board = 0; this.wait = 0; this.level = 1;
     this.gen = 45; this.safe = 0; this.busy = [0, 0, 0]; this.lastPower = 60;
   }
-  get v() { return speedAt(this.d); }
+  get flying() { return !!(this.pw.wau || this.pw.rocket); }
+  get v() { return speedAt(this.d) * (this.pw.rocket ? BOOST : 1); }
   start(o) { return o.move ? o.d + o.move * Math.min(o.d - this.d, 70) : o.d; }
   fill() { while (this.gen < this.d + VIEW + 40) this.row(); }
   row() {
@@ -63,9 +65,9 @@ export class Run {
   left() { this.shift(-1); } right() { this.shift(1); }
   shift(s) { if (this.dead) return; const n = this.lane + s; if (n < -1 || n > 1) return; this.prev = this.lane; this.lane = n; this.on('swish'); }
   up() { if (this.dead) return; this.buf = .16; }
-  down() { if (this.dead || this.pw.wau) return; if (!this.grounded) this.vy = -26; this.slide = .62; this.on('slide'); }
+  down() { if (this.dead || this.flying) return; if (!this.grounded) this.vy = -26; this.slide = .62; this.on('slide'); }
   // double tap: hop on the skateboard. It takes one crash for you, then needs a rest.
-  ride() { if (this.dead || this.board > 0 || this.wait > 0 || this.pw.wau) return false; this.board = BOARD_TIME; this.on('board'); return true; }
+  ride() { if (this.dead || this.board > 0 || this.wait > 0 || this.flying) return false; this.board = BOARD_TIME; this.on('board'); return true; }
   drop() { this.board = 0; this.wait = BOARD_WAIT; }
   save() {
     if (this.board > 0) { this.drop(); this.inv = 1.6; this.on('boardbreak'); return true; }
@@ -104,10 +106,10 @@ export class Run {
     if (this.board > 0 && (this.board -= dt) <= 0) { this.drop(); this.on('boardend'); } else if (this.wait > 0) this.wait = Math.max(0, this.wait - dt);
     const lv = 1 + Math.floor(this.d / ZONE); if (lv > this.level) { this.level = lv; this.on('level', lv); }
     for (const k of ['inv', 'wobble', 'slide', 'buf']) this[k] = Math.max(0, this[k] - dt);
-    for (const k in this.pw) if ((this.pw[k] -= dt) <= 0) { delete this.pw[k]; if (k === 'wau') this.inv = Math.max(this.inv, 1.8); this.on('powerend', k); }
+    for (const k in this.pw) if ((this.pw[k] -= dt) <= 0) { delete this.pw[k]; if (k === 'wau' || k === 'rocket') this.inv = Math.max(this.inv, 1.8); this.on('powerend', k); }
     const tx = this.lane * LANE, mx = LANE / (.15 - .04 * Math.min(1, this.d / 2500)) * dt;
     this.x += Math.max(-mx, Math.min(mx, tx - this.x));
-    if (this.pw.wau) { this.y += (6.4 - this.y) * Math.min(1, dt * 5); this.vy = 0; this.grounded = false; }
+    if (this.flying) { this.y += (6.4 - this.y) * Math.min(1, dt * 5); this.vy = 0; this.grounded = false; }
     else {
       const f = this.floor();
       if (this.grounded && this.y - f < .5 && this.vy <= 0) { this.y = f; this.vy = 0; } else this.grounded = false;
@@ -156,6 +158,7 @@ export class Run {
         if (i.k === 'coin') { this.coins++; this.score += this.pw.double ? 10 : 5; this.on('coin'); }
         else {
           this.pw[i.k] = POWER_TIME[i.k]; this.on('power', i.k);
+          if (i.k === 'rocket') { let l = this.lane; for (let n = 0; n < 78; n++) { if (n % 13 === 12) l = l === 0 ? (n % 26 === 12 ? 1 : -1) : 0; this.items.push({ k: 'coin', l, d: this.d + 24 + n * speedAt(this.d) * .1, y: 7 }); } }
           if (i.k === 'wau') { let l = this.lane; for (let n = 0; n < 60; n++) { if (n % 12 === 11) l = Math.max(-1, Math.min(1, l + (n % 24 === 23 ? -1 : 1))); this.items.push({ k: 'coin', l, d: this.d + 18 + n * 2.2, y: 7 }); } }
         }
       }
@@ -165,10 +168,10 @@ export class Run {
   // spectators: move this course to where another player is, without playing it
   follow(p) {
     this.d = p.d; this.x = p.x; this.y = p.y; this.lane = Math.round(p.x / LANE); const f = p.f | 0;
-    this.slide = f & 1 ? 1 : 0; this.grounded = !(f & 2); this.board = f & 4 ? 1 : 0; this.pw = {}; if (f & 8) this.pw.shield = 1; if (f & 16) this.pw.wau = 1; if (f & 64) this.pw.shoes = 1; this.inv = f & 32 ? 1 : 0;
+    this.slide = f & 1 ? 1 : 0; this.grounded = !(f & 2); this.board = f & 4 ? 1 : 0; this.pw = {}; if (f & 8) this.pw.shield = 1; if (f & 16) this.pw.wau = 1; if (f & 64) this.pw.shoes = 1; if (f & 128) this.pw.rocket = 1; this.inv = f & 32 ? 1 : 0;
     this.fill(); this.time = 9;
     this.obs = this.obs.filter(o => o.d > this.d - 45);
     this.items = this.items.filter(i => i.d > this.d - 6 && !(Math.abs(i.d - this.d) < 1.2 && Math.abs(i.l * LANE - this.x) < 1.2 && Math.abs(i.y - this.y - .7) < 1.5));
   }
-  flags() { return (this.slide > 0 ? 1 : 0) | (this.grounded ? 0 : 2) | (this.board > 0 ? 4 : 0) | (this.pw.shield ? 8 : 0) | (this.pw.wau ? 16 : 0) | (this.inv > 0 ? 32 : 0) | (this.pw.shoes ? 64 : 0); }
+  flags() { return (this.slide > 0 ? 1 : 0) | (this.grounded ? 0 : 2) | (this.board > 0 ? 4 : 0) | (this.pw.shield ? 8 : 0) | (this.pw.wau ? 16 : 0) | (this.inv > 0 ? 32 : 0) | (this.pw.shoes ? 64 : 0) | (this.pw.rocket ? 128 : 0); }
 }

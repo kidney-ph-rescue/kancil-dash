@@ -64,12 +64,18 @@ export function wauKit(s) {
   k.add(ring(.62 * s, .2 * s, PI, 20), '#2456c8', 0, -.75 * s, 0, { r: [0, 0, PI], s: [1, 1, .4], glow: 1 }); k.add(ring(.62 * s, .07 * s, PI, 20), '#ffd23f', 0, -.75 * s, .08 * s, { r: [0, 0, PI], s: [1, 1, .5], glow: 1 });
   k.add(box(.07 * s, 2.4 * s, .07 * s), '#7a4a22', 0, -.2 * s, .03, g); k.add(ball(.2 * s, 12), '#ffffff', 0, .55 * s, .06 * s, { s: [1, 1, .6], glow: 1 }); return k;
 }
-const HC = { magnet: '#ff5a4a', shield: '#ffcf8a', double: '#ffb02e', wau: '#6fb0ff', shoes: '#c9ff3a' };
+export function rocketKit(s) { // twin-tank rocket pack, nose up
+  const k = new Kit(), g = { glow: 1 }; for (const x of [-.17, .17]) { k.add(cyl(.14 * s, .15 * s, .62 * s, 18), '#f4f6fb', x * s, 0, 0); k.add(cyl(.152 * s, .152 * s, .12 * s, 18), '#e8323b', x * s, .1 * s, 0); k.add(ball(.14 * s, 16), '#e8323b', x * s, .31 * s, 0, { s: [1, 1.5, 1] }); k.add(cyl(.08 * s, .14 * s, .13 * s, 16), '#5d6b80', x * s, -.37 * s, 0); k.add(cone(.13 * s, .2 * s, 4), '#ffcf3a', x * 1.95 * s, -.2 * s, 0, { s: [1, 1, .3] }); k.add(ball(.05 * s, 8), '#ffcf3a', x * s, .02 * s, .15 * s, g); }
+  k.add(rbox(.2 * s, .34 * s, .14 * s, .04), '#2c3550', 0, .02 * s, 0); return k;
+}
+export function flameKit() { const k = new Kit(); for (const x of [-.17, .17]) { k.add(cone(.12, .8, 12), '#ff7a1c', x, -.4, 0, { r: [Math.PI, 0, 0], glow: 1 }); k.add(cone(.075, .52, 12), '#ffe45c', x, -.27, 0, { r: [Math.PI, 0, 0], glow: 1 }); k.halo('#ff9a3c', x, -.25, .1, .75, 0, .6); } return k; }
+const HC = { magnet: '#ff5a4a', shield: '#ffcf8a', double: '#ffb02e', wau: '#6fb0ff', shoes: '#c9ff3a', rocket: '#ff7a2c' };
 export const PW = {
   magnet() { const k = new Kit(); k.add(ring(.34, .13, PI, 18), '#e8323b', 0, .05, 0, { glow: 1 }); for (const x of [-.34, .34]) { k.add(cyl(.13, .13, .28, 14), '#e8323b', x, -.08, 0, { glow: 1 }); k.add(cyl(.135, .135, .16, 14), '#ffffff', x, -.28, 0, { glow: 1 }); } return k; },
   shield() { const k = new Kit(); k.add(new T.SphereGeometry(.46, 20, 10, 0, 6.3, 0, 1.6), '#9a653a', 0, -.05, 0); k.add(cyl(.46, .46, .07, 22), '#fffaf0', 0, -.06, 0); for (const [x, y] of [[.12, .22], [-.12, .22], [0, .06]]) k.add(ball(.06, 8), '#4a2c18', x, y, .36); return k; },
   double() { const k = new Kit(), g = { glow: 1 }; k.add(cyl(.48, .48, .12, 26), '#ff9d2e', 0, 0, 0, { r: [PI / 2, 0, 0], glow: 1 }); k.add(ring(.46, .05, 6.2832, 26), '#ffd76a', 0, 0, 0, g); for (const q of [.7, -.7]) k.add(box(.09, .34, .16), '#fff', -.2, 0, 0, { r: [0, 0, q], glow: 1 }); for (const y of [.18, 0, -.18]) k.add(box(.26, .07, .16), '#fff', .16, y, 0, g); k.add(box(.07, .2, .16), '#fff', .26, .09, 0, g); k.add(box(.07, .2, .16), '#fff', .06, -.09, 0, g); return k; },
   wau() { return wauKit(.42); },
+  rocket() { return rocketKit(.95); },
   shoes() { const k = new Kit(), g = { glow: 1 }; for (const x of [-.24, .24]) { const z = x * .5; k.add(rbox(.3, .2, .62, .08), '#ff3d8b', x, .06, z, g); k.add(rbox(.27, .24, .26, .08), '#ff3d8b', x, .2, z + .16, g); k.add(rbox(.33, .07, .68, .03), '#ffffff', x, -.06, z, g); for (let i = 0; i < 3; i++) k.add(box(.2, .025, .05), '#ffffff', x, .175, z - .05 - i * .08, g); for (let i = 0; i < 3; i++) k.add(ring(.11, .028, 6.2832, 12), '#c9ff3a', x, -.14 - i * .08, z, { r: [PI / 2, 0, 0], glow: 1 }); } return k; },
 };
 for (const n in PW) { const f = PW[n]; PW[n] = () => f().halo(HC[n], 0, 0, -.12, 1.15, 0, .55); }

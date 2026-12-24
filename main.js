@@ -11,7 +11,7 @@ const SCREENS = ['menu', 'pick', 'friends', 'lobby', 'turnset', 'pass', 'paused'
 const show = id => { for (const s of SCREENS) $(s).hidden = s !== id; };
 SKINS.forEach((s, i) => { if (!s.cost && !save.own.includes(i)) save.own.push(i); });
 const world = new World($('c'));
-const NAMES = { magnet: 'Magnet', shield: 'Coconut shield', double: 'Double score', wau: 'Wau flight', shoes: 'High jump' };
+const NAMES = { magnet: 'Magnet', shield: 'Coconut shield', double: 'Double score', wau: 'Wau flight', shoes: 'High jump', rocket: 'Rocket' };
 
 let run = new Run(1), state = 'menu', mode = 'solo', look = save.skin, room = null, count = 0, turns = null, revives = 0, netT = 0, endT = 0, hintT = 0, view = null, target = null, goneT = 0, stepT = 0;
 world.setSkin(look); setSound(save.sound);
@@ -30,9 +30,10 @@ function menu() {
 const skin = n => { do look = (look + n + SKINS.length) % SKINS.length; while (!save.own.includes(look)); save.skin = look; keep(); world.setSkin(look); sfx('tap'); menu(); };
 $('skL').onclick = () => skin(-1); $('skR').onclick = () => skin(1);
 // arrows flip through the characters you own; the button opens all of them
-const sprite = (e, i) => { e.style.backgroundPosition = (i % 8) / 7 * 100 + '% ' + Math.floor(i / 8) / 12 * 100 + '%'; return e; };
+const sprite = (e, i) => { e.style.backgroundPosition = (i % 8) / 7 * 100 + '% ' + Math.floor(i / 8) / 13 * 100 + '%'; return e; };
 let tab = 'All', back = 'menu'; const TABS = ['All', 'Animals', 'Football', 'Idols', 'Chefs', 'People', 'Fantasy'];
-function openPick(from) { back = from; look = save.skin; show('pick'); world.pick = .25; tabsUI(); grid(true); }
+let mine = 0;
+function openPick(from) { back = from; if (from === 'lobby' && room) room.busy(1); if (from === 'pass') { mine = save.skin; if (save.own.includes(turns.skin[turns.i])) save.skin = turns.skin[turns.i]; world.reset(); run = new Run(1); state = 'menu'; } look = save.skin; world.setSkin(look); show('pick'); world.pick = .25; tabsUI(); grid(true); }
 function tabsUI() { $('tabs').replaceChildren(...TABS.map(t => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; sfx('tap'); tabsUI(); grid(true); }; return b; })); const c = $('tabs').querySelector('[aria-pressed=true]'); $('tabs').scrollLeft = c.offsetLeft - $('tabs').offsetLeft - 90; }
 function grid(build) {
   const G = $('grid'), s = SKINS[look], own = save.own.includes(look), b = $('pkB'); $('bank2').textContent = save.bank;
@@ -41,7 +42,8 @@ function grid(build) {
   b.disabled = !own && save.bank < s.cost; b.textContent = own ? (look === save.skin ? 'Use ' + s.name : 'Use ' + s.name) : save.bank >= s.cost ? 'Unlock ' + s.name + ' for ' + s.cost : 'Need ' + (s.cost - save.bank) + ' more cucumbers';
 }
 $('pkB').onclick = () => { const c = SKINS[look].cost; if (!save.own.includes(look)) { if (save.bank < c) return; save.bank -= c; save.own.push(look); sfx('power'); world.spin = 1.2; } else { save.skin = look; keep(); return closePick(); } save.skin = look; keep(); grid(); };
-function closePick() { look = save.skin; world.setSkin(look); world.pick = 0; if (room) room.dress(save.skin); if (back === 'lobby' && room) { players(); show('lobby'); } else { menu(); show('menu'); } }
+function closePick() { look = save.skin; world.setSkin(look); world.pick = 0;
+  if (back === 'pass') { turns.skin[turns.i] = save.skin; save.skin = mine; keep(); return pass(); } if (room) room.dress(save.skin); if (back === 'lobby' && room) { room.busy(0); players(); show('lobby'); } else { menu(); show('menu'); } }
 $('pkX').onclick = closePick; $('skB').onclick = () => openPick('menu'); $('dress').onclick = () => openPick('lobby');
 $('snd').onclick = () => { save.sound = !save.sound; setSound(save.sound); keep(); menu(); };
 document.querySelectorAll('[data-home]').forEach(b => b.onclick = home); $('home').onclick = home; $('quit').onclick = home; $('leave').onclick = home;
@@ -50,13 +52,13 @@ document.addEventListener('pointerup', () => { const first = wake(); if (first &
 /* ---------- starting and ending a run ---------- */
 function begin(seed, skinId) {
   world.setSkin(skinId === undefined ? save.skin : skinId); world.reset(); run = new Run(seed, event); run.fill();
-  view = target = null; $('watch').hidden = true; $('ride').hidden = false; voiceUI(); setTempo(1); revives = 0; endT = 0; state = 'count'; count = 3.2; show(null); $('hud').hidden = false; $('pauseBtn').hidden = mode === 'online'; $('rank').replaceChildren(); music(false); setTimeout(() => state !== 'menu' && music(true), 3200);
+  view = target = null; $('watch').hidden = true; $('ride').hidden = false; voiceUI(); setTempo(1); world.pick = 0; if (room) room.busy(0); revives = 0; endT = 0; state = 'count'; count = 3.2; show(null); $('hud').hidden = false; $('pauseBtn').hidden = mode === 'online'; $('rank').replaceChildren(); music(false); setTimeout(() => state !== 'menu' && music(true), 3200);
 }
 $('play').onclick = () => { mode = 'solo'; save.runs++; keep(); begin(1 + Math.floor(Math.random() * 4e9)); };
 function event(e, o) {
   sfx(e); const x = run.x, y = run.y;
   if (e === 'coin') world.burst(x, y + .8, -.4, ['#c9f28a', '#2f8a3a'], 3, 2);
-  else if (e === 'power') { world.burst(x, y + 1, 0, ['#ffcf3a', '#fff', '#ef7fa8'], 16, 4); say(NAMES[o], 1); }
+  else if (e === 'power') { world.burst(x, y + 1, 0, ['#ffcf3a', '#fff', '#ef7fa8'], 16, 4); say(NAMES[o], 1); if (o === 'rocket') { sfx('rocket'); world.shake = .6; } }
   else if (e === 'boing') world.burst(x, y + .1, .2, ['#c9ff3a', '#ff3d8b', '#ffffff'], 12, 3);
   else if (e === 'board') { world.burst(x, y + .2, 0, ['#ffcf3a', '#fff', '#5ad1c4'], 18, 4); say('Skateboard!', .9); }
   else if (e === 'boardbreak') { world.shake = .9; world.burst(x, y + .4, 0, ['#ffcf3a', '#c08a4e', '#fff5df', '#d6352f'], 34, 5); say('Saved by the board!', 1); }
@@ -70,21 +72,21 @@ let sayT = 0; function say(t, s, big) { const b = $('big'); b.textContent = t; b
 const row = (name, val, o = {}) => { const li = document.createElement('li'); if (o.cls) li.className = o.cls; if (o.skin !== undefined) { const d = document.createElement('i'); d.className = 'av'; li.append(sprite(d, SKINS[o.skin] ? o.skin : 0)); } const s = document.createElement('span'); s.textContent = name; const e = document.createElement('em'); e.textContent = val; li.append(s, e); if (o.p && room && room.voice) { if (room.voice.talking(o.p)) li.classList.add('talk'); if (o.p.m) { const t = document.createElement('span'); t.innerHTML = '<svg class="mi" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/></svg>'; t.style.flex = 'none'; e.before(t); } } return li; };
 function bankRun() { save.bank += run.coins; run.coins = 0; save.best = Math.max(save.best, Math.floor(run.score)); keep(); }
 function ended() {
-  const sc = Math.floor(run.score), m = Math.floor(run.d), re = $('revive'), L = $('oL'); L.replaceChildren(); re.hidden = true; $('again').disabled = false; $('home').textContent = 'Menu'; $('hud').hidden = true;
+  const sc = Math.floor(run.score), m = Math.floor(run.d), re = $('revive'), L = $('oL'); L.replaceChildren(); re.hidden = true; $('again').disabled = false; $('home').textContent = 'Menu'; $('hud').hidden = true; $('home').hidden = false;
   if (mode === 'solo') {
     const best = sc > save.best, cost = 40 * 2 ** revives, got = run.coins; $('oT').textContent = best ? 'New best!' : 'Buaya got you'; $('oS').textContent = sc; $('oI').textContent = m + ' m run, ' + got + ' cucumbers picked. Best ' + Math.max(sc, save.best) + '.';
     bankRun(); if (save.bank >= cost && revives < 3) { re.hidden = false; re.textContent = 'Carry on for ' + cost + ' cucumbers'; re.onclick = () => { save.bank -= cost; keep(); revives++; run.revive(); state = 'run'; show(null); $('hud').hidden = false; music(true); }; }
-    $('again').textContent = 'Run again'; show('over');
+    $('again').textContent = 'Choose character'; show('over');
   } else if (mode === 'turns') {
     bankRun(); turns.res[turns.i] = { n: turns.names[turns.i], d: m, i: turns.i }; turns.i++;
     if (turns.i < turns.names.length) return pass();
     const r = [...turns.res].sort((a, b) => b.d - a.d); $('oT').textContent = r[0].d === r[1].d ? 'It is a tie!' : r[0].n + ' wins!'; $('oS').textContent = r[0].d + ' m'; $('oI').textContent = 'Same course, furthest run wins.';
-    r.forEach((p, i) => L.append(row(i + 1 + '. ' + p.n, p.d + ' m', { cls: i ? '' : 'top', skin: TURN[p.i] }))); $('again').textContent = 'New course'; show('over');
+    r.forEach((p, i) => L.append(row(i + 1 + '. ' + p.n, p.d + ' m', { cls: i ? '' : 'top', skin: turns.skin[p.i] }))); $('again').textContent = 'Back to players'; show('over');
   } else { bankRun(); if (room && room.alive().length) watch(room.alive()[0]); else { show('over'); results(); } }
 }
 /* ---------- spectating: follow whoever is still running ---------- */
 function watch(p) {
-  state = 'watch'; target = p.id; goneT = 0; view = new Run(room.seed); world.setSkin(p.skin); world.cut(); show(null); $('hud').hidden = false; $('ride').hidden = true; $('watch').hidden = false; $('big').hidden = true; $('power').replaceChildren(); $('power').dataset.k = '';
+  state = 'watch'; room.busy(2); target = p.id; goneT = 0; view = new Run(room.seed); world.setSkin(p.skin); world.cut(); show(null); $('hud').hidden = false; $('ride').hidden = true; $('watch').hidden = false; $('big').hidden = true; $('power').replaceChildren(); $('power').dataset.k = '';
   const g = world.track(p, 0); view.follow({ d: g.d, x: g.x, y: g.y, f: p.f }); world.cx = view.x * .72; world.cy = view.y * .72; watchUI();
 }
 function watchUI() { const n = room.alive().length, p = room.players.get(target); $('wi').textContent = 'You ran ' + Math.floor(run.d) + ' m. Watching'; $('wn').textContent = p ? p.name : '…'; $('wp').style.visibility = $('wx').style.visibility = n > 1 ? 'visible' : 'hidden'; }
@@ -100,12 +102,11 @@ function results() {
   const r = room.racers(), done = room.finished(), L = $('oL'); L.replaceChildren();
   $('oT').textContent = done ? (r[0].me ? 'You win!' : r[0].name + ' wins!') : 'You are out'; $('oS').textContent = Math.floor(run.d) + ' m'; $('oI').textContent = done ? 'Final result' : 'Others are still running. Hang on for the result.';
   r.forEach((p, i) => L.append(row(i + 1 + '. ' + p.name + (p.me ? ' (you)' : ''), Math.floor(p.d) + ' m' + (p.dead ? '' : ' …'), { cls: i || !done ? '' : 'top', skin: p.skin })));
-  $('again').textContent = done ? (room.me.host ? 'Race again' : 'Back to room') : 'Waiting…'; $('again').disabled = !done; $('home').textContent = 'Leave room';
+  room.busy(2); $('again').textContent = done ? 'Back to room' : 'Waiting…'; $('again').disabled = !done; $('home').textContent = 'Leave room';
 }
-$('again').onclick = () => {
-  if (mode === 'solo') $('play').onclick(); else if (mode === 'turns') { turns.i = 0; turns.res = []; turns.seed = 1 + Math.floor(Math.random() * 4e9); pass(); }
-  else if (room && room.me.host && room.players.size > 1) room.start(); else lobby();
-};
+// after a game nobody is pushed straight into another one: go back and pick a character first
+$('again').onclick = () => { if (mode === 'solo') { home(); openPick('menu'); } else if (mode === 'turns') { home(); tnames(); show('turnset'); } else if (room) lobby(); };
+$('pdress').onclick = () => openPick('pass');
 $('pauseBtn').onclick = () => { if (state === 'run' && mode !== 'online') { state = 'paused'; music(false); show('paused'); } };
 $('resume').onclick = () => { state = 'count'; count = 2.2; show(null); music(true); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'online' && room && (state === 'run' || state === 'count')) { run.dead = true; event('crash'); } else { $('pauseBtn').onclick(); music(false); } } });
@@ -114,9 +115,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 const TURN = [0, 7, 6, 30]; let tn = 2; const tnames = () => { const box = $('tnames'), old = [...box.querySelectorAll('input')].map(i => i.value); box.replaceChildren(); for (let i = 0; i < tn; i++) { const n = document.createElement('input'); n.maxLength = 12; n.placeholder = 'Player ' + (i + 1); n.value = old[i] || (i ? '' : save.name); n.setAttribute('aria-label', 'Player ' + (i + 1) + ' name'); box.append(n); } };
 $('turns').onclick = () => { tnames(); show('turnset'); };
 [...$('tn').children].forEach((b, i) => b.onclick = () => { tn = i + 2; [...$('tn').children].forEach(c => c.setAttribute('aria-pressed', c === b)); tnames(); });
-$('tgo').onclick = () => { mode = 'turns'; turns = { names: [...$('tnames').children].map((n, i) => n.value.trim() || 'Player ' + (i + 1)), i: 0, res: [], seed: 1 + Math.floor(Math.random() * 4e9) }; pass(); };
+$('tgo').onclick = () => { mode = 'turns'; turns = { names: [...$('tnames').children].map((n, i) => n.value.trim() || 'Player ' + (i + 1)), i: 0, res: [], skin: [...TURN], seed: 1 + Math.floor(Math.random() * 4e9) }; pass(); };
 function pass() { const lead = turns.res.length ? [...turns.res].sort((a, b) => b.d - a.d)[0] : null; $('pn').textContent = turns.names[turns.i]; $('pt').textContent = lead ? 'Beat ' + lead.n + ': ' + lead.d + ' m' : 'You go first.'; show('pass'); }
-$('pgo').onclick = () => begin(turns.seed, TURN[turns.i]);
+$('pgo').onclick = () => begin(turns.seed, turns.skin[turns.i]);
 
 /* ---------- online ---------- */
 $('name').value = save.name;
@@ -132,11 +133,11 @@ async function connect(fn, btn) {
 }
 $('create').onclick = () => connect(r => r.create(), $('create')); $('join').onclick = () => connect(r => r.join($('code').value), $('join'));
 $('code').oninput = e => { e.target.value = cleanCode(e.target.value); };
-function lobby() { state = 'menu'; run = new Run(1); world.reset(); world.setSkin(save.skin); $('hud').hidden = true; $('tags').textContent = ''; $('rc').textContent = room.code; players(); show('lobby'); }
+function lobby() { state = 'menu'; run = new Run(1); world.reset(); world.setSkin(save.skin); $('hud').hidden = true; $('tags').textContent = ''; $('rc').textContent = room.code; room.busy(0); players(); show('lobby'); }
 function players() {
   const L = $('plist'), n = room.players.size, host = room.me.host; L.replaceChildren();
-  for (const p of room.players.values()) L.append(row(p.name + (p.me ? ' (you)' : ''), p.host ? 'Host' : p.dead ? 'Ready' : 'Racing', { skin: p.skin, p }));
-  voiceUI(); $('begin').hidden = !host; $('begin').disabled = n < 2; $('lmsg').textContent = n < 2 ? 'Waiting for a friend to join.' : host ? '' : 'The host starts the race.';
+  for (const p of room.players.values()) L.append(row(p.name + (p.me ? ' (you)' : ''), p.b === 1 && !p.me ? 'Choosing…' : p.b === 2 && !p.me ? 'Still watching' : p.host ? 'Host' : p.dead ? 'Ready' : 'Racing', { skin: p.skin, p }));
+  voiceUI(); $('begin').hidden = !host; $('begin').disabled = n < 2; $('lmsg').textContent = n < 2 ? 'Waiting for a friend to join.' : host ? ([...room.players.values()].some(p => !p.me && p.b) ? 'Someone is not back yet. You can wait or start.' : 'Everyone is ready.') : 'The host starts the race.';
 }
 $('begin').onclick = () => room && room.start();
 $('share').onclick = async () => { const url = location.origin + location.pathname + '?room=' + room.code, text = 'Race me in Kancil Dash! Room code: ' + room.code; try { if (navigator.share) return await navigator.share({ title: 'Kancil Dash', text, url }); await navigator.clipboard.writeText(text + ' ' + url); $('share').textContent = 'Link copied'; setTimeout(() => $('share').textContent = 'Send invite link', 1800); } catch (e) { if (e.name !== 'AbortError') $('share').textContent = 'Share the code instead'; } };
@@ -176,7 +177,7 @@ function hudDraw() {
   rb.className = run.board > 0 ? 'on' : run.wait > 0 ? 'wait' : ''; rb.style.setProperty('--p', run.board > 0 ? run.board / 20 : run.wait > 0 ? 1 - run.wait / 25 : 1);
   $('score').textContent = Math.floor(run.score); $('coins').textContent = run.coins;
   const w = $('power'), on = Object.keys(run.pw); if (w.dataset.k !== on.join()) { w.dataset.k = on.join(); w.replaceChildren(...on.map(k => { const i = document.createElement('i'); i.textContent = NAMES[k]; i.dataset.p = k; return i; })); }
-  for (const i of w.children) i.style.setProperty('--t', Math.min(1, run.pw[i.dataset.p] / ({ magnet: 10, shield: 20, double: 12, wau: 6, shoes: 12 })[i.dataset.p]));
+  for (const i of w.children) i.style.setProperty('--t', Math.min(1, run.pw[i.dataset.p] / ({ magnet: 10, shield: 20, double: 12, wau: 6, shoes: 12, rocket: 4.5 })[i.dataset.p]));
   ranks();
 }
 function ranks() {

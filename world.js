@@ -1,8 +1,8 @@
 // The scene: zones, lighting, shadows, camera and everything that moves.
 import { T, bend, rim, curved, GLOW, HALO, LIT, Kit, box, ball, inst } from './kit.js';
-import { LANE, RAMP, VIEW, ZONE, rng, speedAt } from './course.js';
+import { LANE, RAMP, VIEW, ZONE, BOOST, rng, speedAt } from './course.js';
 import { character, pose, SKINS } from './models.js';
-import { truck, low, high, timun, wauKit, PW, SCN, arch, gate, vines, sea, hills, skyline, cloud } from './props.js';
+import { truck, low, high, timun, wauKit, rocketKit, flameKit, PW, SCN, arch, gate, vines, sea, hills, skyline, cloud } from './props.js';
 export { SKINS };
 export const ZONES = ['kampung', 'pantai', 'pasar', 'hutan', 'bandar'], ZNAME = ['Kampung', 'Pantai', 'Pasar Malam', 'Hutan', 'Bandar'];
 const LOOK = {
@@ -53,7 +53,7 @@ export class World {
     this.shine = inm(Kit.geo(new Kit().halo('#d8ff9a', 0, 0, 0, .85, 0, .36).h), HALO, 180);
     this.pm = inm(one(.09, .09, .09), GLOW, 130); for (let i = 0; i < 130; i++) this.pm.setColorAt(i, new T.Color('#fff')); this.parts = [];
     this.lm = inm(one(.03, .03, 5), curved(new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .4, blending: T.AdditiveBlending, depthWrite: false, fog: false })), 34); this.lines = Array.from({ length: 34 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (4.4 + (i * 1.7) % 5), y: .6 + (i * 2.3) % 7, z: -(i * 11) % 100 }));
-    this.croc = this.buaya(); s.add(this.croc); this.croc.visible = false; this.kite = wauKit(1).mesh(); s.add(this.kite); this.kite.visible = false;
+    this.croc = this.buaya(); s.add(this.croc); this.croc.visible = false; this.jet = new T.Group(); this.flame = flameKit().mesh(); this.flame.position.y = -.42; this.jet.add(rocketKit(1).mesh(), this.flame); s.add(this.jet); this.jet.visible = false; this.kite = wauKit(1).mesh(); s.add(this.kite); this.kite.visible = false;
     this.blob = new T.Mesh(new T.CircleGeometry(.66, 24).rotateX(-Math.PI / 2), curved(new T.MeshBasicMaterial({ color: '#120d18', transparent: true, opacity: .2, depthWrite: false }))); s.add(this.blob);
     this.bub = new T.Mesh(ball(1.1, 24), new T.MeshLambertMaterial({ color: '#ffe0a8', emissive: '#6a4a20', transparent: true, opacity: .3, depthWrite: false })); s.add(this.bub); this.bub.visible = false;
     this.ghosts = new Map(); this.shake = 0; this.cx = 0; this.cy = 0; this.mix = 0; this.o = new T.Object3D(); this.vo = 0; this.spin = 0; this.kick = 0;
@@ -102,7 +102,7 @@ export class World {
   // smooth another player's position between network updates
   track(p, dt) {
     let g = this.ghosts.get(p.id); if (!g || g.skin !== p.skin) { if (g) this.s.remove(g.k); g = { k: character(p.skin, true), d: p.d, x: p.lane * LANE, y: p.y, skin: p.skin }; this.s.add(g.k); this.ghosts.set(p.id, g); }
-    const v = speedAt(p.d), k = Math.min(1, dt * 6); if (!p.dead && p.at) { const aim = p.d + Math.min(.6, (performance.now() - p.at) / 1000) * v; g.d += v * dt; g.d += (aim - g.d) * (Math.abs(aim - g.d) > 25 ? 1 : k); } else g.d += (p.d - g.d) * k;
+    const v = speedAt(p.d) * (p.f & 128 ? BOOST : 1), k = Math.min(1, dt * 6); if (!p.dead && p.at) { const aim = p.d + Math.min(.6, (performance.now() - p.at) / 1000) * v; g.d += v * dt; g.d += (aim - g.d) * (Math.abs(aim - g.d) > 25 ? 1 : k); } else g.d += (p.d - g.d) * k;
     g.x += (p.lane * LANE - g.x) * Math.min(1, dt * 16); g.y += (p.y - g.y) * Math.min(1, dt * 16); return g;
   }
   ghost(p, run, dt) {
@@ -131,13 +131,14 @@ export class World {
     const lean = Math.max(-.35, Math.min(.35, (run.x - run.lane * LANE) * .22)), board = run.board > 0; me.position.set(run.x, run.y, 0); this.spin = Math.max(0, this.spin - dt * 1.6);
     if (mode === 'over') { this.fall = Math.min(1, (this.fall || 0) + dt * 3.2); me.rotation.x = 0; me.rotation.z = this.fall * 1.45; me.position.y = run.y + Math.sin(this.fall * Math.PI) * .9; me.position.z = this.fall * 1.1; if (me.userData.board) me.userData.board.visible = false; }
     else { this.fall = 0; me.rotation.set(0, mode === 'menu' ? this.spin ** 2 * 7 : 0, 0); pose(me, this.t, mode === 'menu' ? { idle: 1, board: this.showBoard } : { air: !run.grounded, slide: run.slide > 0, board, shoes: !!run.pw.shoes, lean, rate: 9 + v * .42 }, dt); }
-    me.visible = !(live && run.inv > 0 && !run.pw.wau && Math.floor(this.t * 14) % 2);
-    const fl = run.pw.wau ? 0 : run.floor(); this.blob.position.set(run.x, fl + .04, me.position.z); this.blob.scale.setScalar(Math.max(.35, 1 - Math.max(0, run.y - fl) * .16)); this.blob.material.opacity = this.sun.castShadow ? .2 : .42;
+    me.visible = !(live && run.inv > 0 && !run.flying && Math.floor(this.t * 14) % 2);
+    const fl = run.flying ? 0 : run.floor(); this.blob.position.set(run.x, fl + .04, me.position.z); this.blob.scale.setScalar(Math.max(.35, 1 - Math.max(0, run.y - fl) * .16)); this.blob.material.opacity = this.sun.castShadow ? .2 : .42;
+    this.jet.visible = !!run.pw.rocket && live; if (this.jet.visible) { const q = me.userData.kind === 'quad', by = q ? 1.42 : 1.06; me.rotation.x = q ? -.12 : -.5; this.jet.position.set(run.x, run.y + by, q ? .12 : .18); this.jet.rotation.set(q ? -1.35 : -.85, 0, lean); this.flame.scale.set(1, .85 + Math.random() * .5, 1); for (let i = 0; i < 2; i++) this.burst(run.x + (Math.random() - .5) * .4, run.y + (q ? 1.2 : .7), 1.1, ['#ffcf3a', '#ff7a1c', '#ffffff'], 1, 1.4, .3); }
     this.kite.visible = !!run.pw.wau; if (run.pw.wau) { this.kite.position.set(run.x, run.y + 3.1, -.6); this.kite.rotation.set(-.35, 0, Math.sin(this.t * 3) * .1); }
     this.bub.visible = !!run.pw.shield && live; if (this.bub.visible) { this.bub.position.set(run.x, run.y + 1, 0); this.bub.scale.setScalar(1 + Math.sin(this.t * 5) * .03); }
     if (live && run.grounded && (this.dust = (this.dust || 0) - dt) <= 0) { this.dust = board ? .035 : .13; if (board) this.burst(run.x + (Math.random() - .5) * .5, run.y + .08, .8, ['#ffcf3a', '#fff5df', '#ff8a3c'], 1, 1.5, .8); else this.burst(run.x + (Math.random() - .5) * .3, run.y + .05, .4, ['#efe2c8'], 1, .9, .5); }
     const want = mode === 'over' ? 2.9 : mode === 'run' && (run.wobble > 0 || run.time < 2.2) ? 3.6 : 9; this.crocZ = (this.crocZ || 9) + (want - (this.crocZ || 9)) * Math.min(1, dt * (want > 5 ? 1.2 : 5));
-    this.croc.visible = this.crocZ < 7.5 && mode !== 'menu' && mode !== 'watch' && !run.pw.wau; if (this.croc.visible) { const a = this.t * 11; this.croc.position.set(run.x * .85, Math.abs(Math.sin(a)) * .12, this.crocZ); this.croc.userData.jaw.rotation.x = .18 + Math.abs(Math.sin(this.t * 9)) * .4; this.croc.rotation.z = Math.sin(a) * .06; this.croc.userData.arms.forEach((m, i) => m.rotation.x = Math.sin(a + i * 3.14) * .9); }
+    this.croc.visible = this.crocZ < 7.5 && mode !== 'menu' && mode !== 'watch' && !run.flying; if (this.croc.visible) { const a = this.t * 11; this.croc.position.set(run.x * .85, Math.abs(Math.sin(a)) * .12, this.crocZ); this.croc.userData.jaw.rotation.x = .18 + Math.abs(Math.sin(this.t * 9)) * .4; this.croc.rotation.z = Math.sin(a) * .06; this.croc.userData.arms.forEach((m, i) => m.rotation.x = Math.sin(a + i * 3.14) * .9); }
     let q = 0; this.parts = this.parts.filter(p => (p.t -= dt) > 0);
     for (const p of this.parts) { p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt + v * dt * .3; O.position.set(p.x, p.y, p.z); O.rotation.set(p.t * 9, p.t * 7, 0); O.scale.setScalar(Math.min(1.2, p.t * 2.4)); O.updateMatrix(); this.pm.setMatrixAt(q, O.matrix); this.pm.setColorAt(q++, p.c); } this.pm.count = q; this.pm.instanceMatrix.needsUpdate = true; this.pm.instanceColor.needsUpdate = true;
     // speed lines
