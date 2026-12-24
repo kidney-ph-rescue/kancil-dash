@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Kancil Dash</title>
-<meta name="description" content="106 characters, a skateboard and five worlds. Play offline or race friends online.">
+<meta name="description" content="106 characters, 45 rides and five worlds. Play offline or race friends online.">
 <meta property="og:title" content="Kancil Dash">
 <meta property="og:description" content="Race me! Free in the browser on Android and iPhone.">
 <meta name="theme-color" content="#1d5c63">
@@ -82,8 +82,8 @@ input:focus{outline:0;border-color:var(--teal)}
 @media (orientation:landscape) and (max-height:480px){.btn{min-height:44px;font-size:18px;padding:6px 14px}.btn.go{min-height:50px;font-size:24px}.stack{gap:9px}.screen{padding-top:10px;padding-bottom:12px}.card{max-width:560px;padding:16px}.ico{width:44px;height:44px}#menu h1{font-size:15vh}#note{display:none}}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 58%,rgba(24,8,30,.34))}
 #ride{position:absolute;left:18px;bottom:calc(env(safe-area-inset-bottom) + 22px);width:68px;height:68px;border-radius:50%;padding:5px;background:conic-gradient(var(--sun) calc(var(--p,1)*360deg),rgba(40,16,12,.62) 0);touch-action:none}
-#ride span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--cream)}#ride svg{width:40px;height:40px}
-#ride.wait span{background:#c9b79a}#ride.wait svg{opacity:.45}#ride.on{background:conic-gradient(#5ad1c4 calc(var(--p,1)*360deg),rgba(40,16,12,.62) 0)}
+#ride span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--cream)}#rdi{width:54px;height:54px;border-radius:50%}.rd{display:block;background-image:url(rides.webp)!important;background-repeat:no-repeat;background-size:800% 600%!important}
+#ride.wait span{background:#c9b79a}#ride.wait #rdi{opacity:.4}#ride.on{background:conic-gradient(#5ad1c4 calc(var(--p,1)*360deg),rgba(40,16,12,.62) 0)}
 #watch{position:absolute;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 18px);max-width:440px;margin:auto;display:flex;align-items:center;gap:10px;background:rgba(40,16,12,.78);color:var(--cream);border-radius:22px;padding:10px}
 #watch>div{flex:1;min-width:0;text-align:center}#watch small{display:block;font-size:12px;opacity:.85}#watch b{display:block;font-size:21px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #watch .ico{background:rgba(255,245,223,.16)}#wl{background:var(--cream);color:var(--ink);border-radius:14px;min-height:44px;padding:0 14px}
@@ -106,6 +106,7 @@ input:focus{outline:0;border-color:var(--teal)}
 .watching #vh{bottom:calc(env(safe-area-inset-bottom) + 104px)}
 .talk{box-shadow:0 0 0 3px #38d18a}.mi{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 @media (orientation:landscape) and (min-width:620px){#pick{align-items:flex-start;justify-content:center;padding:14px}.sheet{width:56%;height:100%;border-radius:26px}#stage{display:none}}
+.sw{display:flex;gap:4px;background:#f0dcb2;border-radius:15px;padding:4px}.sw button{min-height:38px;padding:0 13px;border-radius:12px;background:none;font-size:18px;font-weight:400}.sw button[aria-pressed=true]{background:#fff}
 </style>
 </head>
 <body class="loading">
@@ -121,7 +122,7 @@ input:focus{outline:0;border-color:var(--teal)}
       <ol id="rank"></ol>
     </div>
   </div>
-  <button id="ride" aria-label="Skateboard"><span><svg viewBox="0 0 40 40" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15q3 6 8 6h16q5 0 8-6" stroke="#d6352f" stroke-width="5"/><circle cx="13" cy="29" r="4" fill="#3a1a14"/><circle cx="27" cy="29" r="4" fill="#3a1a14"/></svg></span></button>
+  <button id="ride" aria-label="Use your ride"><span><i id="rdi"></i></span></button>
   <div id="vh" hidden><button id="mic2" aria-pressed="false" aria-label="Microphone"></button><button id="spk2" aria-pressed="false" aria-label="Speaker"></button></div>
   <div id="watch" hidden><button class="ico" id="wp" aria-label="Previous player"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div><small id="wi"></small><b class="d" id="wn"></b></div><button class="ico" id="wx" aria-label="Next player"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button id="wl">Leave</button></div>
 </div>
@@ -133,7 +134,7 @@ input:focus{outline:0;border-color:var(--teal)}
   <h1 class="d" style="margin-top:14px">Kancil<b>Dash</b></h1>
   <div class="grow"></div>
   <div class="skins"><button class="ico" id="skL" aria-label="Previous look"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div><div class="d" id="skN"></div><button class="pill" id="skB" style="margin-top:4px;min-height:36px"></button></div>
+    <div><div class="d" id="skN"></div><button class="pill" id="skB" style="margin-top:4px;min-height:36px"></button><br><button class="pill" id="rdB" style="margin-top:6px;min-height:36px"></button></div>
     <button class="ico" id="skR" aria-label="Next look"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
   <div class="stack" style="margin-top:14px"><button class="btn go" id="play">Loading…</button>
     <div class="pair"><button class="btn" id="online">Race online</button><button class="btn" id="turns">Same phone</button></div>
@@ -141,7 +142,7 @@ input:focus{outline:0;border-color:var(--teal)}
 </div>
 
 <div class="screen" id="pick" hidden><div id="stage"></div><div class="sheet">
-  <div class="sh"><h2 class="d">Characters</h2><span class="pill"><i class="cu"></i><span id="bank2">0</span></span><button class="ico" id="pkX" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sh"><div class="sw"><button id="shS" class="d">Characters</button><button id="shR" class="d">Rides</button></div><span class="pill"><i class="cu"></i><span id="bank2">0</span></span><button class="ico" id="pkX" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="tabs" id="tabs"></div><div id="grid"></div><button class="btn go" id="pkB"></button></div></div>
 
 <div class="screen scrim" id="friends" hidden><div class="card">
@@ -155,7 +156,7 @@ input:focus{outline:0;border-color:var(--teal)}
   <p class="sub" style="text-align:center">Room code</p><div class="roomcode d" id="rc"></div>
   <button class="btn" id="share">Send invite link</button><ul class="list" id="plist"></ul>
   <div class="pair" style="gap:9px"><button class="vbtn" id="mic" aria-pressed="false"></button><button class="vbtn" id="spk" aria-pressed="false"></button></div><p class="sub" id="vmsg" style="text-align:center">Voice chat is off. Turn on Speaker to listen, Mic to talk.</p>
-  <button class="btn" id="dress">Change character</button><button class="btn go" id="begin">Start race</button><p class="sub" id="lmsg" style="text-align:center"></p><button class="btn" id="leave">Leave room</button></div></div>
+  <button class="btn" id="dress">Character and ride</button><button class="btn go" id="begin">Start race</button><p class="sub" id="lmsg" style="text-align:center"></p><button class="btn" id="leave">Leave room</button></div></div>
 
 <div class="screen scrim" id="turnset" hidden><div class="card">
   <h2 class="d">Same phone</h2><p class="sub">Take turns on the exact same course. Works with no internet.</p>

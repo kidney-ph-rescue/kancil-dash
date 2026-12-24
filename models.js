@@ -1,4 +1,5 @@
 // The cast. Animals share one four-legged rig, people and birds share a two-legged one.
+import { ride } from './rides.js';
 import { T, Kit, CHAR, GHOST, box, rbox, cyl, ball, cone, ring } from './kit.js';
 const PI = Math.PI;
 const A = (name, cost, o) => ({ name, cost, group: 'Animals', kind: 'quad', ...o });
@@ -117,13 +118,6 @@ export const SKINS = [
 ];
 const RAIN = ['#ff6b8b', '#ffb03a', '#ffe45c', '#6fdc8c', '#5ab8ff', '#b48cff'];
 
-function skateboard(c1, c2, mat) {
-  const k = new Kit(), g = new T.Group();
-  k.add(rbox(.66, .08, 1.5, .04), c1, 0, .24, 0); for (const z of [-1, 1]) k.add(rbox(.64, .08, .42, .04), c1, 0, .32, z * .88, { r: [z * -.42, 0, 0] });
-  k.add(box(.5, .02, 1.45), '#2a2630', 0, .287, 0); k.add(box(.12, .024, 1.45), c2, 0, .29, 0);
-  for (const z of [-.55, .55]) { k.add(cyl(.045, .045, .62, 8), '#c9ced8', 0, .15, z, { r: [0, 0, PI / 2] }); for (const x of [-.29, .29]) { k.add(cyl(.115, .115, .13, 12), c2, x, .115, z, { r: [0, 0, PI / 2] }); k.add(cyl(.05, .05, .14, 8), '#ffffff', x, .115, z, { r: [0, 0, PI / 2] }); } }
-  g.add(k.mesh(mat)); g.visible = false; return g;
-}
 // spring shoes: a pair is hung on whatever legs the character has
 function springs(root, mat) {
   const u = root.userData, list = [], q = u.kind === 'quad', at = u.legs ? u.legs.map(l => [l, 0, q ? -u.L + .02 : u.bird ? -.46 : -.62, q ? 0 : -.05]) : [[u.body, -.16, .02, -.03], [u.body, .16, .02, -.03]];
@@ -455,9 +449,10 @@ function hop(o, mat) { // a very friendly pocong
   b.add(ball(.3, 16), '#e6d3bd', 0, 1.24, -.16, { s: [.95, 1, .8] }); eyes(b, .125, 1.28, -.36, .95, {}); for (const x of [-1, 1]) b.add(ball(.055, 8), '#ff9d8c', x * .2, 1.15, -.32, { s: [1, .6, .5] }); b.add(ring(.06, .014, PI, 10), '#7a4438', 0, 1.16, -.395, { r: [0, 0, PI] });
   body.add(b.mesh(mat)); root.userData = { kind: 'hop', body, ears: [], hy: 0 }; return root;
 }
+export function setRide(root, i, ghost) { const u = root.userData; if (u.board) root.remove(u.board); u.board = ride(i, ghost ? GHOST : CHAR, u.auto); u.board.visible = false; root.add(u.board); }
 export function character(i, ghost) {
   const o = SKINS[i] || SKINS[0], mat = ghost ? GHOST : CHAR, r = { quad, human, bird, hop }[o.kind](o, mat), u = r.userData;
-  u.board = skateboard(o.trim || '#ff5fa2', o.kind === 'quad' ? (o.sash || o.coat) : (o.top2 || o.coat), mat); r.add(u.board); u.phase = 0; u.shoes = springs(r, mat); return r;
+  u.auto = [o.trim || '#ff5fa2', o.kind === 'quad' ? (o.sash || o.coat) : (o.top2 || o.coat)]; setRide(r, 0, ghost); u.phase = 0; u.shoes = springs(r, mat); return r;
 }
 // resting poses for the gang: [left arm, right arm] as x, y, z angles
 const STANCE = { archer: [[1.5, 0, .12], [1.42, 0, -.62]], sit: [[.95, 0, .62], [1.0, 0, -.34]], calm: [[.75, 0, .42], [.75, 0, -.42]], knight: [[1.35, 0, .28], [1.55, 0, .5]], thumb: [[.1, 0, -.12], [1.5, 0, .1]], cross: [[1.15, 0, .95], [1.25, 0, -.95]], chin: [[.15, 0, -.12], [2.15, 0, -.42]], phone: [[2.2, 0, .5], [2.2, 0, -.38]], head: [[-.35, 0, -2.9], [-.35, 0, 2.9]], cool: [[2.45, 0, -.12], [1.1, 0, -.95]] };
@@ -466,7 +461,7 @@ export function pose(k, t, st, dt = .016) {
   u.phase += dt * (st.rate || 15); const a = u.phase, sin = Math.sin(a);
   u.sl = ease(u.sl || 0, st.slide ? 1 : 0, .35); u.bd = ease(u.bd || 0, st.board ? 1 : 0, .25); u.ar = ease(u.ar || 0, st.air ? 1 : 0, .35);
   for (const g of u.shoes) g.visible = !!st.shoes;
-  const sl = u.sl, bd = u.bd, air = u.ar, run = (1 - sl) * (1 - bd) * (1 - air) * (st.idle ? 0 : 1); u.board.visible = !!st.board; u.board.rotation.set(st.air ? .25 : 0, 0, (st.lean || 0) * .9); u.board.position.y = st.air ? .02 : Math.abs(Math.sin(a * 2)) * .012;
+  const sl = u.sl, bd = u.bd, air = u.ar, run = (1 - sl) * (1 - bd) * (1 - air) * (st.idle ? 0 : 1); const rd = u.board.userData, bob = rd.hover ? (Math.sin(t * 5) * .05 + .06) * rd.hover : st.air || st.still ? 0 : Math.abs(Math.sin(a * 2)) * .012; u.board.visible = !!st.board; u.board.rotation.set(st.air ? (rd.big ? .16 : .25) : 0, -(st.lean || 0) * (rd.big ? .5 : 0), (st.lean || 0) * (rd.big ? .25 : .9)); u.board.position.y = bob + (st.air ? .02 : 0); if (st.board) for (const w of rd.wheels) w.rotation.x -= dt * (st.rate || 15) * .9;
   const lift = bd * .26 + (st.shoes ? .16 : 0);
   if (st.idle) {
     const br = Math.sin(t * 2.2); B.position.y = br * .015 + (u.kind === 'hop' ? Math.abs(Math.sin(t * 3)) * .12 : 0); B.rotation.set(0, 0, 0);
@@ -485,5 +480,20 @@ export function pose(k, t, st, dt = .016) {
     u.arms.forEach((m, i) => { const s = i ? 1 : -1; m.rotation.set(Math.sin(a + (i ? 0 : PI)) * 1.15 * run * (u.bird ? .25 : 1) - sl * .6, 0, s * (.14 + bd * 1.05 + air * (u.bird ? 1.6 + Math.sin(a * 3) * .5 : 1.3) * (1 - bd) + (u.bird ? .35 + Math.abs(sin) * .3 : 0) * run)); });
     B.position.y = Math.abs(Math.cos(a)) * .1 * run - sl * (bd > .5 ? .3 : lo) + lift; B.position.z = -fl * (u.bird ? .4 : .75); B.rotation.set(-.14 * run + sl * (bd > .5 ? .25 : 1.05) - air * .05, bd * 1.15 - lean * .7 + sin * .08 * run, lean + (u.bird ? sin * .12 * run : 0), 'YXZ');
     u.head.rotation.set(-sl * (bd > .5 ? .2 : .75), -bd * .95, 0); if (sl > .3 && bd > .5) B.scale.y = ease(B.scale.y, .62); else B.scale.y = ease(B.scale.y, 1);
-  } else { const h = Math.abs(Math.sin(a * .55)); B.position.y = h * .42 * run + lift; B.scale.set(1 + (1 - h) * .07 * run, 1 - (1 - h) * .1 * run, 1 + (1 - h) * .07 * run); B.rotation.set(sl * 1.25 - .1 * run, bd * .8, lean + Math.sin(a * .55) * .05 * run); B.position.z = -sl * .6; if (sl > .3) B.position.y += .16; }
+  } else { const h = st.still ? 0 : Math.abs(Math.sin(a * .55)); B.position.y = h * .42 * run + lift; B.scale.set(1 + (1 - h) * .07 * run, 1 - (1 - h) * .1 * run, 1 + (1 - h) * .07 * run); B.rotation.set(sl * 1.25 - .1 * run, bd * .8, lean + Math.sin(a * .55) * .05 * run); B.position.z = -sl * .6; if (sl > .3) B.position.y += .16; }
+  if (st.board && rd.mode !== 'board') seated(u, rd, t, st, sl, bob);
+}
+// how each body sits, stands or pokes out of the sunroof
+function seated(u, R, t, st, sl, bob) {
+  const B = u.body, lean = st.lean || 0, z = R.z || 0, m = R.mode, H = R.hip + bob, wave = Math.sin(t * 7) * .16, tilt = (R.tilt || 0) + (st.air ? .12 : 0); B.scale.set(1, 1, 1);
+  if (u.kind === 'human') {
+    const hip = u.bird ? .5 : .68, L = (i, x, zz) => u.legs[i].rotation.set(x, 0, zz), A = (i, x, zz) => u.arms[i].rotation.set(x, 0, zz); u.head.rotation.set(0, 0, 0);
+    if (m === 'sit') { const q = tilt - sl * .6; B.position.set(0, H - hip * Math.cos(q) + .06, z - hip * Math.sin(q)); B.rotation.set(q, -lean * .4, lean * .8, 'YXZ'); for (const i of [0, 1]) { const s = i ? 1 : -1; L(i, (R.knee ?? 1.1) - q, s * .24); A(i, (R.arm ?? 1) - q * .6, s * (R.armZ ? R.armZ + wave : -.08)); } u.head.rotation.x = -q * .8; }
+    else if (m === 'lie') { B.position.set(0, H + .1, z + .95); B.rotation.set(-1.38, -lean * .4, lean, 'YXZ'); for (const i of [0, 1]) { const s = i ? 1 : -1; L(i, -.05, s * .1); A(i, 2.2, s * -.1); } u.head.rotation.x = 1; }
+    else if (m === 'car') { B.position.set(0, H - .72 - sl * (R.dip || .95), z); B.rotation.set(0, -lean * .4, lean * .5, 'YXZ'); for (const i of [0, 1]) { const s = i ? 1 : -1; L(i, 0, 0); A(i, 0, s * (sl > .3 ? .1 : 2.35 + wave)); } }
+    else { B.position.set(0, H, z); B.rotation.set(sl * .2, -lean * .5, lean * .8, 'YXZ'); B.scale.y = 1 - sl * .4; for (const i of [0, 1]) { const s = i ? 1 : -1; L(i, 0, s * .16); A(i, R.bars ? 1.02 : 0, s * (R.bars ? -.04 : 1.15 + wave)); } }
+  } else if (u.kind === 'quad') {
+    const low = m === 'car' ? u.L * .62 : m === 'stand' ? 0 : u.L * .62; B.position.set(0, H - low - sl * (m === 'car' ? R.dip || .8 : u.L * .4), z + (m === 'lie' ? .15 : 0)); B.rotation.set(st.air ? .1 : 0, -lean * .5, lean * .8); u.head.rotation.set(sl * .3, 0, 0);
+    u.legs.forEach((l, i) => { l.rotation.x = m === 'stand' ? (i < 2 ? .15 : -.15) + sl * (i < 2 ? 1 : -1) : i < 2 ? 1.1 : -1.1; });
+  } else { B.position.set(0, H - (m === 'car' ? .45 : m === 'stand' ? 0 : .1) - sl * (m === 'car' ? R.dip || .95 : 0), z); B.rotation.set(m === 'car' ? 0 : sl * .5, -lean * .4, lean * .8); }
 }

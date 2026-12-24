@@ -1,17 +1,17 @@
 import { Run } from './course.js';
-import { World, SKINS, ZNAME } from './world.js';
+import { World, SKINS, RIDES, ZNAME } from './world.js';
 import { Room, cleanCode } from './net.js';
 import { wake, sfx, music, setSound, setTempo, setDuck } from './audio.js';
 import { Voice } from './voice.js';
 
 const $ = id => document.getElementById(id), P = new URLSearchParams(location.search);
-const save = Object.assign({ best: 0, bank: 0, own: [0], skin: 0, sound: true, name: '', runs: 0 }, (() => { try { return JSON.parse(localStorage.getItem('kancildash')) || {}; } catch (e) { return {}; } })());
+const save = Object.assign({ best: 0, bank: 0, own: [0], skin: 0, rides: [0], ride: 0, sound: true, name: '', runs: 0 }, (() => { try { return JSON.parse(localStorage.getItem('kancildash')) || {}; } catch (e) { return {}; } })());
 const keep = () => { try { localStorage.setItem('kancildash', JSON.stringify(save)); } catch (e) {} };
 const SCREENS = ['menu', 'pick', 'friends', 'lobby', 'turnset', 'pass', 'paused', 'over'];
 const show = id => { for (const s of SCREENS) $(s).hidden = s !== id; };
-SKINS.forEach((s, i) => { if (!s.cost && !save.own.includes(i)) save.own.push(i); });
-const world = new World($('c'));
-const NAMES = { magnet: 'Magnet', shield: 'Coconut shield', double: 'Double score', wau: 'Wau flight', shoes: 'High jump', rocket: 'Rocket' };
+SKINS.forEach((s, i) => { if (!s.cost && !save.own.includes(i)) save.own.push(i); }); RIDES.forEach((s, i) => { if (!s.cost && !save.rides.includes(i)) save.rides.push(i); });
+const world = new World($('c')); world.setRide(save.ride);
+const NAMES = { magnet: 'Magnet', shield: 'Coconut shield', double: 'Double score', wau: 'Wau flight', shoes: 'High jump' };
 
 let run = new Run(1), state = 'menu', mode = 'solo', look = save.skin, room = null, count = 0, turns = null, revives = 0, netT = 0, endT = 0, hintT = 0, view = null, target = null, goneT = 0, stepT = 0;
 world.setSkin(look); setSound(save.sound);
@@ -21,47 +21,56 @@ function home() {
   if (room) { room.leave(); room = null; }
   view = target = null; $('watch').hidden = true; world.pick = 0;
   state = 'menu'; mode = 'solo'; run = new Run(1); world.reset(); $('hud').hidden = true; $('big').hidden = true; $('tags').textContent = '';
-  look = save.skin; world.setSkin(look); music(true, true); menu(); show('menu');
+  look = save.skin; world.showRide = false; world.setSkin(look); world.setRide(save.ride); music(true, true); menu(); show('menu');
 }
 function menu() {
   $('bank').textContent = save.bank; $('best').textContent = save.best; $('sndx').setAttribute('d', save.sound ? 'M17 9a4 4 0 0 1 0 6' : 'M17 9l5 6M22 9l-5 6');
-  const s = SKINS[look], b = $('skB'); $('skN').textContent = s.name; b.textContent = 'All ' + SKINS.length + ' characters';
+  const s = SKINS[look], b = $('skB'); $('skN').textContent = s.name; b.textContent = SKINS.length + ' characters'; $('rdB').textContent = 'Ride: ' + RIDES[save.ride].name; rideIcon($('rdi'), save.ride);
 }
 const skin = n => { do look = (look + n + SKINS.length) % SKINS.length; while (!save.own.includes(look)); save.skin = look; keep(); world.setSkin(look); sfx('tap'); menu(); };
 $('skL').onclick = () => skin(-1); $('skR').onclick = () => skin(1);
-// arrows flip through the characters you own; the button opens all of them
-const sprite = (e, i) => { e.style.backgroundPosition = (i % 8) / 7 * 100 + '% ' + Math.floor(i / 8) / 13 * 100 + '%'; return e; };
-let tab = 'All', back = 'menu'; const TABS = ['All', 'Animals', 'Football', 'Idols', 'Chefs', 'People', 'Fantasy'];
-let mine = 0;
-function openPick(from) { back = from; if (from === 'lobby' && room) room.busy(1); if (from === 'pass') { mine = save.skin; if (save.own.includes(turns.skin[turns.i])) save.skin = turns.skin[turns.i]; world.reset(); run = new Run(1); state = 'menu'; } look = save.skin; world.setSkin(look); show('pick'); world.pick = .25; tabsUI(); grid(true); }
-function tabsUI() { $('tabs').replaceChildren(...TABS.map(t => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; sfx('tap'); tabsUI(); grid(true); }; return b; })); const c = $('tabs').querySelector('[aria-pressed=true]'); $('tabs').scrollLeft = c.offsetLeft - $('tabs').offsetLeft - 90; }
-function grid(build) {
-  const G = $('grid'), s = SKINS[look], own = save.own.includes(look), b = $('pkB'); $('bank2').textContent = save.bank;
-  if (build) { G.replaceChildren(...SKINS.map((k, i) => [k, i]).sort((a, b) => tab === 'People' ? (b[0].friend || 0) - (a[0].friend || 0) : tab === 'Animals' ? (b[0].meme || 0) - (a[0].meme || 0) : 0).map(([k, i]) => { const c = document.createElement('button'), p = document.createElement('i'), e = document.createElement('em'), n = document.createElement('span'); c.dataset.i = i; n.textContent = k.name; c.append(sprite(p, i), n, e); c.hidden = tab !== 'All' && k.group !== tab; c.onclick = () => { look = i; world.setSkin(i); sfx('swish'); grid(); }; return c; })); G.scrollTop = 0; }
-  for (const c of G.children) { const i = +c.dataset.i, o = save.own.includes(i), e = c.lastChild; c.classList.toggle('no', !o); c.setAttribute('aria-pressed', i === look); e.replaceChildren(); if (o) e.textContent = i === save.skin ? 'In use' : 'Yours'; else { const q = document.createElement('i'); q.className = 'cu'; q.style.background = '#c9f28a'; e.append(q, SKINS[i].cost); } }
-  b.disabled = !own && save.bank < s.cost; b.textContent = own ? (look === save.skin ? 'Use ' + s.name : 'Use ' + s.name) : save.bank >= s.cost ? 'Unlock ' + s.name + ' for ' + s.cost : 'Need ' + (s.cost - save.bank) + ' more cucumbers';
+// arrows flip through the characters you own; the sheet sells characters and rides
+const sheetPos = (e, i, rows) => { e.style.backgroundPosition = (i % 8) / 7 * 100 + '% ' + Math.floor(i / 8) / (rows - 1) * 100 + '%'; return e; }, sprite = (e, i) => sheetPos(e, i, 14), rideIcon = (e, i) => { e.classList.add('rd'); return sheetPos(e, i, 6); };
+let tab = 'All', back = 'menu', mine = 0, shop = 'skin';
+const SHOP = {
+  skin: { all: SKINS, own: 'own', cur: 'skin', icon: sprite, tabs: ['All', 'Animals', 'Football', 'Idols', 'Chefs', 'People', 'Fantasy'], show: i => world.setSkin(i) },
+  ride: { all: RIDES, own: 'rides', cur: 'ride', icon: rideIcon, tabs: ['All', 'Boards', 'Two wheels', 'Cars', 'Fun'], show: i => world.setRide(i) },
+};
+function openPick(from, what = 'skin') {
+  back = from; if (from === 'lobby' && room) room.busy(1);
+  if (from === 'pass') { mine = save.skin; if (save.own.includes(turns.skin[turns.i])) save.skin = turns.skin[turns.i]; world.reset(); run = new Run(1); state = 'menu'; }
+  world.setSkin(save.skin); world.setRide(save.ride); show('pick'); world.pick = .25; browse(what);
 }
-$('pkB').onclick = () => { const c = SKINS[look].cost; if (!save.own.includes(look)) { if (save.bank < c) return; save.bank -= c; save.own.push(look); sfx('power'); world.spin = 1.2; } else { save.skin = look; keep(); return closePick(); } save.skin = look; keep(); grid(); };
-function closePick() { look = save.skin; world.setSkin(look); world.pick = 0;
-  if (back === 'pass') { turns.skin[turns.i] = save.skin; save.skin = mine; keep(); return pass(); } if (room) room.dress(save.skin); if (back === 'lobby' && room) { room.busy(0); players(); show('lobby'); } else { menu(); show('menu'); } }
-$('pkX').onclick = closePick; $('skB').onclick = () => openPick('menu'); $('dress').onclick = () => openPick('lobby');
+function browse(what) { SHOP[shop].show(save[SHOP[shop].cur]); shop = what; tab = 'All'; look = save[SHOP[shop].cur]; world.showRide = shop === 'ride'; $('shS').setAttribute('aria-pressed', shop === 'skin'); $('shR').setAttribute('aria-pressed', shop === 'ride'); tabsUI(); grid(true); }
+$('shS').onclick = () => { sfx('tap'); browse('skin'); }; $('shR').onclick = () => { sfx('tap'); browse('ride'); };
+function tabsUI() { $('tabs').replaceChildren(...SHOP[shop].tabs.map(t => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; sfx('tap'); tabsUI(); grid(true); }; return b; })); const c = $('tabs').querySelector('[aria-pressed=true]'); $('tabs').scrollLeft = c.offsetLeft - $('tabs').offsetLeft - 90; }
+function grid(build) {
+  const S = SHOP[shop], G = $('grid'), s = S.all[look], mineAll = save[S.own], own = mineAll.includes(look), b = $('pkB'); $('bank2').textContent = save.bank;
+  if (build) { G.replaceChildren(...S.all.map((k, i) => [k, i]).sort((a, b) => shop === 'ride' ? 0 : tab === 'People' ? (b[0].friend || 0) - (a[0].friend || 0) : tab === 'Animals' ? (b[0].meme || 0) - (a[0].meme || 0) : 0).map(([k, i]) => { const c = document.createElement('button'), p = document.createElement('i'), e = document.createElement('em'), n = document.createElement('span'); c.dataset.i = i; n.textContent = k.name; c.append(S.icon(p, i), n, e); c.hidden = tab !== 'All' && k.group !== tab; c.onclick = () => { look = i; S.show(i); sfx('swish'); grid(); }; return c; })); G.scrollTop = 0; }
+  for (const c of G.children) { const i = +c.dataset.i, o = mineAll.includes(i), e = c.lastChild; c.classList.toggle('no', !o); c.setAttribute('aria-pressed', i === look); e.replaceChildren(); if (o) e.textContent = i === save[S.cur] ? 'In use' : 'Yours'; else { const q = document.createElement('i'); q.className = 'cu'; q.style.background = '#c9f28a'; e.append(q, S.all[i].cost); } }
+  b.disabled = !own && save.bank < s.cost; b.textContent = own ? 'Use ' + s.name : save.bank >= s.cost ? 'Unlock ' + s.name + ' for ' + s.cost : 'Need ' + (s.cost - save.bank) + ' more cucumbers';
+}
+$('pkB').onclick = () => { const S = SHOP[shop], c = S.all[look].cost; if (!save[S.own].includes(look)) { if (save.bank < c) return; save.bank -= c; save[S.own].push(look); sfx('power'); world.spin = 1.2; } else { save[S.cur] = look; keep(); return closePick(); } save[S.cur] = look; keep(); grid(); };
+function closePick() { world.showRide = false; look = save.skin; world.setSkin(look); world.setRide(save.ride); world.pick = 0;
+  if (back === 'pass') { turns.skin[turns.i] = save.skin; save.skin = mine; keep(); return pass(); } if (room) room.dress(save.skin, save.ride); if (back === 'lobby' && room) { room.busy(0); players(); show('lobby'); } else { menu(); show('menu'); } }
+$('pkX').onclick = closePick; $('skB').onclick = () => openPick('menu'); $('rdB').onclick = () => openPick('menu', 'ride'); $('dress').onclick = () => openPick('lobby');
 $('snd').onclick = () => { save.sound = !save.sound; setSound(save.sound); keep(); menu(); };
 document.querySelectorAll('[data-home]').forEach(b => b.onclick = home); $('home').onclick = home; $('quit').onclick = home; $('leave').onclick = home;
-document.addEventListener('pointerup', () => { const first = wake(); if (first && state === 'menu') music(true, true); }); document.addEventListener('click', e => { if (e.target.closest('.btn,#skB')) sfx('tap'); });
+document.addEventListener('pointerup', () => { const first = wake(); if (first && state === 'menu') music(true, true); }); document.addEventListener('click', e => { if (e.target.closest('.btn,#skB,#rdB')) sfx('tap'); });
 
 /* ---------- starting and ending a run ---------- */
 function begin(seed, skinId) {
-  world.setSkin(skinId === undefined ? save.skin : skinId); world.reset(); run = new Run(seed, event); run.fill();
+  world.showRide = false; world.setSkin(skinId === undefined ? save.skin : skinId); world.setRide(save.ride); rideIcon($('rdi'), save.ride); world.reset(); run = new Run(seed, event); run.fill();
   view = target = null; $('watch').hidden = true; $('ride').hidden = false; voiceUI(); setTempo(1); world.pick = 0; if (room) room.busy(0); revives = 0; endT = 0; state = 'count'; count = 3.2; show(null); $('hud').hidden = false; $('pauseBtn').hidden = mode === 'online'; $('rank').replaceChildren(); music(false); setTimeout(() => state !== 'menu' && music(true), 3200);
 }
 $('play').onclick = () => { mode = 'solo'; save.runs++; keep(); begin(1 + Math.floor(Math.random() * 4e9)); };
 function event(e, o) {
   sfx(e); const x = run.x, y = run.y;
   if (e === 'coin') world.burst(x, y + .8, -.4, ['#c9f28a', '#2f8a3a'], 3, 2);
-  else if (e === 'power') { world.burst(x, y + 1, 0, ['#ffcf3a', '#fff', '#ef7fa8'], 16, 4); say(NAMES[o], 1); if (o === 'rocket') { sfx('rocket'); world.shake = .6; } }
+  else if (e === 'power') { world.burst(x, y + 1, 0, ['#ffcf3a', '#fff', '#ef7fa8'], 16, 4); say(NAMES[o], 1); }
   else if (e === 'boing') world.burst(x, y + .1, .2, ['#c9ff3a', '#ff3d8b', '#ffffff'], 12, 3);
-  else if (e === 'board') { world.burst(x, y + .2, 0, ['#ffcf3a', '#fff', '#5ad1c4'], 18, 4); say('Skateboard!', .9); }
-  else if (e === 'boardbreak') { world.shake = .9; world.burst(x, y + .4, 0, ['#ffcf3a', '#c08a4e', '#fff5df', '#d6352f'], 34, 5); say('Saved by the board!', 1); }
+  else if (e === 'board') { world.burst(x, y + .2, 0, ['#ffcf3a', '#fff', '#5ad1c4'], 18, 4); const r = world.me.userData.board.userData; if (r.sound) sfx(r.sound); say(RIDES[save.ride].name + '!', .9); }
+  else if (e === 'boardbreak') { world.shake = .9; world.burst(x, y + .4, 0, ['#ffcf3a', '#c08a4e', '#fff5df', '#d6352f'], 34, 5); say('Saved by your ride!', 1); }
   else if (e === 'level') { say(o === 30 ? 'Level 30: Mode Gila!' : 'Level ' + o + ': ' + ZNAME[(o - 1) % 5], o === 30 ? 2.6 : 1.6); if (o === 30) { world.shake = 1; sfx('honk'); } setTempo(1 + Math.min(.5, (o - 1) * .07) + (o >= 30 ? .12 : 0)); }
   else if (e === 'bump') { world.shake = .7; }
   else if (e === 'shieldbreak') { world.shake = .8; world.burst(x, y + 1, 0, ['#8a5a34', '#fffaf0'], 26, 5); }
@@ -86,7 +95,7 @@ function ended() {
 }
 /* ---------- spectating: follow whoever is still running ---------- */
 function watch(p) {
-  state = 'watch'; room.busy(2); target = p.id; goneT = 0; view = new Run(room.seed); world.setSkin(p.skin); world.cut(); show(null); $('hud').hidden = false; $('ride').hidden = true; $('watch').hidden = false; $('big').hidden = true; $('power').replaceChildren(); $('power').dataset.k = '';
+  state = 'watch'; room.busy(2); target = p.id; goneT = 0; view = new Run(room.seed); world.setSkin(p.skin); world.setRide(p.k | 0); world.cut(); show(null); $('hud').hidden = false; $('ride').hidden = true; $('watch').hidden = false; $('big').hidden = true; $('power').replaceChildren(); $('power').dataset.k = '';
   const g = world.track(p, 0); view.follow({ d: g.d, x: g.x, y: g.y, f: p.f }); world.cx = view.x * .72; world.cy = view.y * .72; watchUI();
 }
 function watchUI() { const n = room.alive().length, p = room.players.get(target); $('wi').textContent = 'You ran ' + Math.floor(run.d) + ' m. Watching'; $('wn').textContent = p ? p.name : '…'; $('wp').style.visibility = $('wx').style.visibility = n > 1 ? 'visible' : 'hidden'; }
@@ -94,7 +103,7 @@ function hopTo(s) { const a = room ? room.alive().sort((x, y) => x.id < y.id ? -
 $('wp').onclick = () => hopTo(-1); $('wx').onclick = () => hopTo(1); $('wl').onclick = home;
 function watchTick(dt) {
   const p = room && room.players.get(target);
-  if (p && !p.dead) { const g = world.track(p, dt); g.k.visible = false; view.follow({ d: g.d, x: g.x, y: g.y, f: p.f }); if (world.skin !== p.skin) world.setSkin(p.skin); }
+  if (p && !p.dead) { const g = world.track(p, dt); g.k.visible = false; view.follow({ d: g.d, x: g.x, y: g.y, f: p.f }); if (world.skin !== p.skin) world.setSkin(p.skin); world.setRide(p.k | 0); }
   else if ((goneT += dt) > 1.6) { const a = room ? room.alive() : []; if (a.length) return watch(a[0]); state = 'over'; $('watch').hidden = true; $('hud').hidden = true; show('over'); results(); }
 }
 function results() {
@@ -126,14 +135,14 @@ async function connect(fn, btn) {
   const n = $('name').value.trim(), err = $('fErr'), label = btn.textContent; err.hidden = true;
   if (!n) { err.textContent = 'Type your name first.'; err.hidden = false; return; }
   save.name = n; keep(); $('create').disabled = $('join').disabled = true; btn.textContent = 'Wait…';
-  const r = new Room({ name: n, skin: save.skin, brokers: P.get('broker') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? [P.get('broker')] : null, onChange: () => { if (room === r) { players(); results(); } }, onStart: s => { mode = 'online'; netT = 0; begin(s); }, onLost: () => { if (room !== r) return; room = null; home(); show('friends'); err.textContent = 'Lost the connection to the room. Check your internet and join again.'; err.hidden = false; } });
+  const r = new Room({ name: n, skin: save.skin, ride: save.ride, brokers: P.get('broker') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? [P.get('broker')] : null, onChange: () => { if (room === r) { players(); results(); } }, onStart: s => { mode = 'online'; netT = 0; begin(s); }, onLost: () => { if (room !== r) return; room = null; home(); show('friends'); err.textContent = 'Lost the connection to the room. Check your internet and join again.'; err.hidden = false; } });
   try { if (!navigator.onLine) throw new Error('You are offline. Online races need internet; Same phone works without it.'); await fn(r); room = r; new Voice(r, voiceUI, P.get('peer') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? P.get('peer') : null); mode = 'online'; lobby(); }
   catch (e) { r.leave(); err.textContent = e.message; err.hidden = false; }
   $('create').disabled = $('join').disabled = false; btn.textContent = label;
 }
 $('create').onclick = () => connect(r => r.create(), $('create')); $('join').onclick = () => connect(r => r.join($('code').value), $('join'));
 $('code').oninput = e => { e.target.value = cleanCode(e.target.value); };
-function lobby() { state = 'menu'; run = new Run(1); world.reset(); world.setSkin(save.skin); $('hud').hidden = true; $('tags').textContent = ''; $('rc').textContent = room.code; room.busy(0); players(); show('lobby'); }
+function lobby() { state = 'menu'; run = new Run(1); world.reset(); world.setSkin(save.skin); world.setRide(save.ride); $('hud').hidden = true; $('tags').textContent = ''; $('rc').textContent = room.code; room.busy(0); players(); show('lobby'); }
 function players() {
   const L = $('plist'), n = room.players.size, host = room.me.host; L.replaceChildren();
   for (const p of room.players.values()) L.append(row(p.name + (p.me ? ' (you)' : ''), p.b === 1 && !p.me ? 'Choosing…' : p.b === 2 && !p.me ? 'Still watching' : p.host ? 'Host' : p.dead ? 'Ready' : 'Racing', { skin: p.skin, p }));
@@ -157,7 +166,7 @@ setInterval(() => { if (room && room.voice && room.voice.on) { voiceUI(); if (st
 /* ---------- controls ---------- */
 const act = a => { if (state === 'run') { run[a](); hintT = Math.max(hintT, 0); } };
 let sx = 0, sy = 0, tid = null, t0 = 0, tapT = 0, tx = 0, ty = 0; const cv = $('c'), rb = $('ride');
-const ride = () => { if (state === 'run' && !run.ride() && run.board <= 0 && run.wait > 0) say('Board ready in ' + Math.ceil(run.wait) + 's', .8); };
+const ride = () => { if (state === 'run' && !run.ride() && run.board <= 0 && run.wait > 0) say('Ride ready in ' + Math.ceil(run.wait) + 's', .8); };
 const tap = (x, y) => { const n = performance.now(); if (n - tapT < 330 && Math.hypot(x - tx, y - ty) < 90) { tapT = 0; ride(); } else { tapT = n; tx = x; ty = y; } };
 const ts = e => { if (tid !== null && [...e.touches].some(t => t.identifier === tid)) return; const t = e.changedTouches[0]; tid = t.identifier; sx = t.clientX; sy = t.clientY; t0 = performance.now(); };
 const tm = e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === tid) { const dx = t.clientX - sx, dy = t.clientY - sy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return; act(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')); sx = t.clientX; sy = t.clientY; tid = -1; } };
@@ -177,7 +186,7 @@ function hudDraw() {
   rb.className = run.board > 0 ? 'on' : run.wait > 0 ? 'wait' : ''; rb.style.setProperty('--p', run.board > 0 ? run.board / 20 : run.wait > 0 ? 1 - run.wait / 25 : 1);
   $('score').textContent = Math.floor(run.score); $('coins').textContent = run.coins;
   const w = $('power'), on = Object.keys(run.pw); if (w.dataset.k !== on.join()) { w.dataset.k = on.join(); w.replaceChildren(...on.map(k => { const i = document.createElement('i'); i.textContent = NAMES[k]; i.dataset.p = k; return i; })); }
-  for (const i of w.children) i.style.setProperty('--t', Math.min(1, run.pw[i.dataset.p] / ({ magnet: 10, shield: 20, double: 12, wau: 6, shoes: 12, rocket: 4.5 })[i.dataset.p]));
+  for (const i of w.children) i.style.setProperty('--t', Math.min(1, run.pw[i.dataset.p] / ({ magnet: 10, shield: 20, double: 12, wau: 6, shoes: 12 })[i.dataset.p]));
   ranks();
 }
 function ranks() {
@@ -197,7 +206,7 @@ function tick(dt) {
   if (state === 'run') {
     if (run.grounded && run.board <= 0 && run.slide <= 0 && (stepT -= dt) <= 0) { stepT = 3.6 / (run.v + 4); sfx('step'); }
     let t = dt; while (t > 0 && !run.dead) { const s = Math.min(t, 1 / 60); run.step(s); t -= s; }
-    if (hintT > 0) { hintT -= dt; if (hintT < 10.3 && sayT <= 0) { const h = hintT > 7.8 ? 'Swipe left or right' : hintT > 5.2 ? 'Swipe up to jump' : hintT > 2.6 ? 'Swipe down to slide' : 'Double tap: skateboard'; $('big').textContent = h; $('big').className = 'd msg'; $('big').hidden = false; if (hintT <= 0) $('big').hidden = true; } }
+    if (hintT > 0) { hintT -= dt; if (hintT < 10.3 && sayT <= 0) { const h = hintT > 7.8 ? 'Swipe left or right' : hintT > 5.2 ? 'Swipe up to jump' : hintT > 2.6 ? 'Swipe down to slide' : 'Double tap: your ride'; $('big').textContent = h; $('big').className = 'd msg'; $('big').hidden = false; if (hintT <= 0) $('big').hidden = true; } }
     if (mode === 'online' && room && !run.dead) { room.me.d = run.d; if ((netT -= dt) <= 0) { netT = .12; room.pos({ d: run.d, lane: run.x / 2.3, y: run.y, f: run.flags() }); } }
   }
   if (state === 'over' && endT > 0 && (endT -= dt) <= 0) ended();

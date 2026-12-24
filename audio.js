@@ -28,7 +28,8 @@ export function sfx(n) {
     case 'bump': tone(170, t, .22, 'square', .26, 60); noise(t, .16, .5, 420); tone(640, t + .05, .16, 'triangle', .16, 380); break;
     case 'crash': noise(t, .5, .9, 1200, .5, 'lowpass', 120); tone(210, t, .5, 'sawtooth', .3, 42); [494, 466, 440, 392].forEach((f, i) => tone(f, t + .28 + i * .15, i === 3 ? .5 : .16, 'square', .11, i === 3 ? 330 : 0)); noise(t + .55, .07, .5, 2600, 2); noise(t + .72, .07, .5, 2600, 2); break;
     case 'power': [72, 76, 79, 84, 88].forEach((m, i) => { tone(mtof(m), t + i * .05, .2, 'square', .09); tone(mtof(m), t + i * .05, .26, 'triangle', .2); }); break;
-    case 'rocket': noise(t, 1.1, .6, 260, .6, 'lowpass', 2600); noise(t + .2, 4, .16, 900, .5, 'bandpass', 500); tone(90, t, 1.2, 'sawtooth', .16, 420); break;
+    case 'engine': noise(t, .5, .22, 180, .8, 'lowpass', 420); tone(62, t, .75, 'sawtooth', .17, 150); tone(93, t + .02, .7, 'square', .06, 226); for (const f of [392, 494]) { tone(f, t + .1, .11, 'sawtooth', .06, 0, 0, .012); tone(f, t + .27, .22, 'sawtooth', .07, 0, 0, .012); } break;
+    case 'motor': tone(85, t, .3, 'sawtooth', .16, 210); tone(110, t + .28, .5, 'sawtooth', .16, 300); noise(t, .7, .16, 500, .8, 'bandpass', 1300); break;
     case 'powerend': tone(620, t, .2, 'triangle', .16, 300); break;
     case 'shieldbreak': noise(t, .3, .7, 1500); tone(430, t, .28, 'square', .16, 130); break;
     case 'board': noise(t, .4, .3, 500, 1, 'bandpass', 1900); [64, 71, 76].forEach((m, i) => tone(mtof(m), t + i * .05, .2, 'sawtooth', .09)); break;

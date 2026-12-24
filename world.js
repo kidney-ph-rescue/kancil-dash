@@ -1,9 +1,10 @@
 // The scene: zones, lighting, shadows, camera and everything that moves.
 import { T, bend, rim, curved, GLOW, HALO, LIT, Kit, box, ball, inst } from './kit.js';
-import { LANE, RAMP, VIEW, ZONE, BOOST, rng, speedAt } from './course.js';
-import { character, pose, SKINS } from './models.js';
-import { truck, low, high, timun, wauKit, rocketKit, flameKit, PW, SCN, arch, gate, vines, sea, hills, skyline, cloud } from './props.js';
-export { SKINS };
+import { LANE, RAMP, VIEW, ZONE, rng, speedAt } from './course.js';
+import { character, pose, setRide, SKINS } from './models.js';
+import { RIDES } from './rides.js';
+import { truck, low, high, timun, wauKit, PW, SCN, arch, gate, vines, sea, hills, skyline, cloud } from './props.js';
+export { SKINS, RIDES };
 export const ZONES = ['kampung', 'pantai', 'pasar', 'hutan', 'bandar'], ZNAME = ['Kampung', 'Pantai', 'Pasar Malam', 'Hutan', 'Bandar'];
 const LOOK = {
   kampung: { top: '#1f8fe0', low: '#ffe9b8', ground: '#86cf4f', walk: '#e9c48a', road: '#ffffff', hemi: '#ffffff', under: '#a9c06a', sun: '#fff0c8', far: '#8fc9a0', cloud: '#ffffff', glow: '#fff3c4', rim: '#fff2c9', hi: 2.0, si: 2.7, sy: .52, hill: 1, city: 0 },
@@ -53,7 +54,7 @@ export class World {
     this.shine = inm(Kit.geo(new Kit().halo('#d8ff9a', 0, 0, 0, .85, 0, .36).h), HALO, 180);
     this.pm = inm(one(.09, .09, .09), GLOW, 130); for (let i = 0; i < 130; i++) this.pm.setColorAt(i, new T.Color('#fff')); this.parts = [];
     this.lm = inm(one(.03, .03, 5), curved(new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .4, blending: T.AdditiveBlending, depthWrite: false, fog: false })), 34); this.lines = Array.from({ length: 34 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (4.4 + (i * 1.7) % 5), y: .6 + (i * 2.3) % 7, z: -(i * 11) % 100 }));
-    this.croc = this.buaya(); s.add(this.croc); this.croc.visible = false; this.jet = new T.Group(); this.flame = flameKit().mesh(); this.flame.position.y = -.42; this.jet.add(rocketKit(1).mesh(), this.flame); s.add(this.jet); this.jet.visible = false; this.kite = wauKit(1).mesh(); s.add(this.kite); this.kite.visible = false;
+    this.croc = this.buaya(); s.add(this.croc); this.croc.visible = false; this.kite = wauKit(1).mesh(); s.add(this.kite); this.kite.visible = false;
     this.blob = new T.Mesh(new T.CircleGeometry(.66, 24).rotateX(-Math.PI / 2), curved(new T.MeshBasicMaterial({ color: '#120d18', transparent: true, opacity: .2, depthWrite: false }))); s.add(this.blob);
     this.bub = new T.Mesh(ball(1.1, 24), new T.MeshLambertMaterial({ color: '#ffe0a8', emissive: '#6a4a20', transparent: true, opacity: .3, depthWrite: false })); s.add(this.bub); this.bub.visible = false;
     this.ghosts = new Map(); this.shake = 0; this.cx = 0; this.cy = 0; this.mix = 0; this.o = new T.Object3D(); this.vo = 0; this.spin = 0; this.kick = 0;
@@ -67,7 +68,8 @@ export class World {
     g.add(b.mesh(), top); g.scale.setScalar(.66); g.userData = { jaw: top, arms }; return g;
   }
   resize() { const w = innerWidth, h = innerHeight; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.tall = w < h; this.fov = this.tall ? 64 : 50; this.cam.updateProjectionMatrix(); this.sky.uniforms.asp.value = w / h; }
-  setSkin(i) { if (i === this.skin) return; if (this.me) this.s.remove(this.me); this.skin = i; this.me = character(i); this.s.add(this.me); this.spin = .9; }
+  setSkin(i) { if (i === this.skin) return; if (this.me) this.s.remove(this.me); this.skin = i; this.me = character(i); setRide(this.me, this.ride || 0); this.s.add(this.me); this.spin = .9; }
+  setRide(i) { if (i === this.ride) return; this.ride = i; setRide(this.me, i); this.spin = .9; }
   take(key, make) { const f = this.free[key]; let m = f && f.pop(); if (!m) { m = inst(this.proto[key] || (this.proto[key] = make())); m.userData.key = key; m.userData.lit = m.children.filter(c => c.material === LIT); this.s.add(m); } m.visible = true; m.rotation.set(0, 0, 0); m.position.set(0, 0, 0); m.scale.setScalar(1); return m; }
   give(m) { m.visible = false; (this.free[m.userData.key] || (this.free[m.userData.key] = [])).push(m); }
   cast(m, z) { const on = z > -44 && z < 14; if (m.userData.on !== on) { m.userData.on = on; for (const c of m.userData.lit) c.castShadow = on; } }
@@ -101,8 +103,8 @@ export class World {
   burst(x, y, z, colors, n, pow = 4, up = 1) { for (let i = 0; i < n && this.parts.length < 130; i++) this.parts.push({ x, y, z, vx: (Math.random() - .5) * pow * 2, vy: (Math.random() * pow * 1.3 + 1) * up, vz: (Math.random() - .5) * pow, t: .5 + Math.random() * .4, c: new T.Color(colors[i % colors.length]) }); }
   // smooth another player's position between network updates
   track(p, dt) {
-    let g = this.ghosts.get(p.id); if (!g || g.skin !== p.skin) { if (g) this.s.remove(g.k); g = { k: character(p.skin, true), d: p.d, x: p.lane * LANE, y: p.y, skin: p.skin }; this.s.add(g.k); this.ghosts.set(p.id, g); }
-    const v = speedAt(p.d) * (p.f & 128 ? BOOST : 1), k = Math.min(1, dt * 6); if (!p.dead && p.at) { const aim = p.d + Math.min(.6, (performance.now() - p.at) / 1000) * v; g.d += v * dt; g.d += (aim - g.d) * (Math.abs(aim - g.d) > 25 ? 1 : k); } else g.d += (p.d - g.d) * k;
+    let g = this.ghosts.get(p.id); if (!g || g.skin !== p.skin || g.ride !== (p.k | 0)) { if (g) this.s.remove(g.k); g = { k: character(p.skin, true), d: p.d, x: p.lane * LANE, y: p.y, skin: p.skin, ride: p.k | 0 }; setRide(g.k, g.ride, true); this.s.add(g.k); this.ghosts.set(p.id, g); }
+    const v = speedAt(p.d), k = Math.min(1, dt * 6); if (!p.dead && p.at) { const aim = p.d + Math.min(.6, (performance.now() - p.at) / 1000) * v; g.d += v * dt; g.d += (aim - g.d) * (Math.abs(aim - g.d) > 25 ? 1 : k); } else g.d += (p.d - g.d) * k;
     g.x += (p.lane * LANE - g.x) * Math.min(1, dt * 16); g.y += (p.y - g.y) * Math.min(1, dt * 16); return g;
   }
   ghost(p, run, dt) {
@@ -130,15 +132,14 @@ export class World {
     // the runner
     const lean = Math.max(-.35, Math.min(.35, (run.x - run.lane * LANE) * .22)), board = run.board > 0; me.position.set(run.x, run.y, 0); this.spin = Math.max(0, this.spin - dt * 1.6);
     if (mode === 'over') { this.fall = Math.min(1, (this.fall || 0) + dt * 3.2); me.rotation.x = 0; me.rotation.z = this.fall * 1.45; me.position.y = run.y + Math.sin(this.fall * Math.PI) * .9; me.position.z = this.fall * 1.1; if (me.userData.board) me.userData.board.visible = false; }
-    else { this.fall = 0; me.rotation.set(0, mode === 'menu' ? this.spin ** 2 * 7 : 0, 0); pose(me, this.t, mode === 'menu' ? { idle: 1, board: this.showBoard } : { air: !run.grounded, slide: run.slide > 0, board, shoes: !!run.pw.shoes, lean, rate: 9 + v * .42 }, dt); }
+    else { this.fall = 0; me.rotation.set(0, mode === 'menu' ? this.spin ** 2 * 7 : 0, 0); pose(me, this.t, mode === 'menu' ? (this.showRide ? { board: 1, rate: .001, still: 1 } : { idle: 1 }) : { air: !run.grounded, slide: run.slide > 0, board, shoes: !!run.pw.shoes, lean, rate: 9 + v * .42 }, dt); }
     me.visible = !(live && run.inv > 0 && !run.flying && Math.floor(this.t * 14) % 2);
     const fl = run.flying ? 0 : run.floor(); this.blob.position.set(run.x, fl + .04, me.position.z); this.blob.scale.setScalar(Math.max(.35, 1 - Math.max(0, run.y - fl) * .16)); this.blob.material.opacity = this.sun.castShadow ? .2 : .42;
-    this.jet.visible = !!run.pw.rocket && live; if (this.jet.visible) { const q = me.userData.kind === 'quad', by = q ? 1.42 : 1.06; me.rotation.x = q ? -.12 : -.5; this.jet.position.set(run.x, run.y + by, q ? .12 : .18); this.jet.rotation.set(q ? -1.35 : -.85, 0, lean); this.flame.scale.set(1, .85 + Math.random() * .5, 1); for (let i = 0; i < 2; i++) this.burst(run.x + (Math.random() - .5) * .4, run.y + (q ? 1.2 : .7), 1.1, ['#ffcf3a', '#ff7a1c', '#ffffff'], 1, 1.4, .3); }
     this.kite.visible = !!run.pw.wau; if (run.pw.wau) { this.kite.position.set(run.x, run.y + 3.1, -.6); this.kite.rotation.set(-.35, 0, Math.sin(this.t * 3) * .1); }
     this.bub.visible = !!run.pw.shield && live; if (this.bub.visible) { this.bub.position.set(run.x, run.y + 1, 0); this.bub.scale.setScalar(1 + Math.sin(this.t * 5) * .03); }
     if (live && run.grounded && (this.dust = (this.dust || 0) - dt) <= 0) { this.dust = board ? .035 : .13; if (board) this.burst(run.x + (Math.random() - .5) * .5, run.y + .08, .8, ['#ffcf3a', '#fff5df', '#ff8a3c'], 1, 1.5, .8); else this.burst(run.x + (Math.random() - .5) * .3, run.y + .05, .4, ['#efe2c8'], 1, .9, .5); }
     const want = mode === 'over' ? 2.9 : mode === 'run' && (run.wobble > 0 || run.time < 2.2) ? 3.6 : 9; this.crocZ = (this.crocZ || 9) + (want - (this.crocZ || 9)) * Math.min(1, dt * (want > 5 ? 1.2 : 5));
-    this.croc.visible = this.crocZ < 7.5 && mode !== 'menu' && mode !== 'watch' && !run.flying; if (this.croc.visible) { const a = this.t * 11; this.croc.position.set(run.x * .85, Math.abs(Math.sin(a)) * .12, this.crocZ); this.croc.userData.jaw.rotation.x = .18 + Math.abs(Math.sin(this.t * 9)) * .4; this.croc.rotation.z = Math.sin(a) * .06; this.croc.userData.arms.forEach((m, i) => m.rotation.x = Math.sin(a + i * 3.14) * .9); }
+    this.croc.visible = this.crocZ < 7.5 && mode !== 'menu' && mode !== 'watch' && !run.flying; if (this.croc.visible) { const a = this.t * 11; this.croc.position.set(run.x * .85, Math.abs(Math.sin(a)) * .12, this.crocZ + (board && me.userData.board.userData.big ? 1.7 : 0)); this.croc.userData.jaw.rotation.x = .18 + Math.abs(Math.sin(this.t * 9)) * .4; this.croc.rotation.z = Math.sin(a) * .06; this.croc.userData.arms.forEach((m, i) => m.rotation.x = Math.sin(a + i * 3.14) * .9); }
     let q = 0; this.parts = this.parts.filter(p => (p.t -= dt) > 0);
     for (const p of this.parts) { p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt + v * dt * .3; O.position.set(p.x, p.y, p.z); O.rotation.set(p.t * 9, p.t * 7, 0); O.scale.setScalar(Math.min(1.2, p.t * 2.4)); O.updateMatrix(); this.pm.setMatrixAt(q, O.matrix); this.pm.setColorAt(q++, p.c); } this.pm.count = q; this.pm.instanceMatrix.needsUpdate = true; this.pm.instanceColor.needsUpdate = true;
     // speed lines
@@ -147,7 +148,7 @@ export class World {
     // camera
     this.mix += ((mode === 'menu' ? 0 : 1) - this.mix) * Math.min(1, dt * 3.4); const e = this.mix, tall = this.tall; this.kick += (fast - this.kick) * Math.min(1, dt * 2);
     this.cx += (run.x * .72 - this.cx) * Math.min(1, dt * 9); this.cy += (run.y * .72 - this.cy) * Math.min(1, dt * 5); this.shake = Math.max(0, this.shake - dt * 2.4);
-    const sx = (Math.random() - .5) * this.shake * .5, a = (1 - e) * 2.65, rad = tall ? 6.1 : 6, px = Math.sin(a) * rad, pz = Math.cos(a) * rad, cy = 1.5 + e * (tall ? 3.5 : 2.9) + this.cy * e;
+    const sx = (Math.random() - .5) * this.shake * .5, a = (1 - e) * 2.65, rad = (tall ? 6.1 : 6) + (this.far = (this.far || 0) + ((mode === 'menu' && this.showRide ? me.userData.board.userData.big ? 3.6 : .9 : 0) - (this.far || 0)) * Math.min(1, dt * 8)), px = Math.sin(a) * rad, pz = Math.cos(a) * rad, cy = 1.5 + e * (tall ? 3.5 : 2.9) + this.cy * e;
     this.cam.fov = this.fov + this.kick * 12 * e; this.cam.position.set(this.cx * e + px * (1 - e) + sx, cy, pz * (1 - e) + e * ((tall ? 6.9 : 7.1) - this.kick * .7)); this.cam.lookAt(this.cx * e + (tall ? 0 : 2.3) * (1 - e) + sx, (tall ? .95 : 1.1) * (1 - e) + e * (1.5 + this.cy), -e * 6.5); this.cam.rotateZ(-lean * .05 * e);
     this.vo += ((mode === 'menu' && tall ? this.pick || 0 : 0) - this.vo) * Math.min(1, dt * 9); const W = innerWidth, H = innerHeight; if (Math.abs(this.vo) > .002) tall ? this.cam.setViewOffset(W, H, 0, this.vo * H, W, H) : this.cam.setViewOffset(W, H, this.vo * W, 0, W, H); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix();
     this.r.render(this.s, this.cam);

@@ -52,7 +52,7 @@ export class Kit {
   }
   static geo(t) { const g = new T.BufferGeometry(); ['position', 'normal', 'color'].forEach((k, i) => g.setAttribute(k, new T.Float32BufferAttribute(t[i], 3))); return g; }
   build() { const o = []; for (const [t, m] of [[this.l, LIT], [this.g, GLOW], [this.h, HALO]]) if (t[0].length) o.push([Kit.geo(t), m]); return o; }
-  mesh(mat) { const g = new T.Group(); for (const [a, m] of this.build()) { const q = new T.Mesh(a, mat && m === LIT ? mat : mat === GHOST ? GHOST : m); q.frustumCulled = false; q.castShadow = m === LIT; g.add(q); } return g; }
+  mesh(mat) { const g = new T.Group(); for (const [a, m] of this.build()) { if (mat === GHOST && m.blending === T.AdditiveBlending) continue; const q = new T.Mesh(a, mat && m === LIT ? mat : mat === GHOST ? GHOST : m); q.frustumCulled = false; q.castShadow = m === LIT; g.add(q); } return g; }
 }
 export const inst = parts => { const g = new T.Group(); for (const [a, m] of parts) { const q = new T.Mesh(a, m); q.frustumCulled = false; g.add(q); } return g; };
 export { T };

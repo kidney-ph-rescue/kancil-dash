@@ -57,10 +57,10 @@ const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().
 
 // Everyone in a room listens to every other player directly; the host only decides when a race starts.
 export class Room {
-  constructor({ name, skin, brokers, onChange, onStart, onLost }) {
+  constructor({ name, skin, ride, brokers, onChange, onStart, onLost }) {
     this.brokers = brokers || BROKERS;
     this.id = Math.random().toString(36).slice(2, 10);
-    this.me = { id: this.id, name: cleanName(name), skin, me: true, host: false, d: 0, lane: 0, y: 0, dead: true, racing: 0 };
+    this.me = { id: this.id, name: cleanName(name), skin, k: ride | 0, me: true, host: false, d: 0, lane: 0, y: 0, dead: true, racing: 0 };
     this.players = new Map([[this.id, this.me]]);
     this.round = 0; this.cb = { onChange, onStart, onLost };
   }
@@ -102,7 +102,7 @@ export class Room {
   }
   send(o) { if (this.m) this.m.send(this.base + this.id, JSON.stringify(o)); }
   hello(ask) {
-    const p = this.me, o = { t: 'hi', n: p.name, s: p.skin, h: p.host ? 1 : 0, r: p.racing, d: +p.d.toFixed(1), x: p.dead ? 1 : 0, v: p.v || '', m: p.m ? 1 : 0, b: p.b || 0 };
+    const p = this.me, o = { t: 'hi', n: p.name, s: p.skin, k: p.k | 0, h: p.host ? 1 : 0, r: p.racing, d: +p.d.toFixed(1), x: p.dead ? 1 : 0, v: p.v || '', m: p.m ? 1 : 0, b: p.b || 0 };
     if (ask) o.q = 1;
     if (p.host && this.seed) { o.R = this.round; o.S = this.seed; o.A = Date.now() - this.startedAt; }
     this.send(o);
@@ -121,7 +121,7 @@ export class Room {
     }
     p.seen = Date.now();
     if (o.t === 'hi') {
-      p.name = cleanName(o.n); p.skin = num(o.s, 0, 9999) | 0; p.host = !!o.h;
+      p.name = cleanName(o.n); p.skin = num(o.s, 0, 9999) | 0; p.k = num(o.k, 0, 9999) | 0; p.host = !!o.h;
       p.racing = num(o.r, 0, 1e6);
       p.v = String(o.v || '').replace(/[^a-z0-9]/g, '').slice(0, 8); p.m = !!o.m; p.b = num(o.b, 0, 2) | 0;
       if (o.x && p.racing === this.round) { p.dead = true; p.d = num(o.d, 0, 1e6); }
@@ -148,7 +148,7 @@ export class Room {
     this.cb.onStart(seed);
   }
   busy(b) { if (this.me.b === b) return; this.me.b = b; this.hello(); } // 1 = choosing a character, 2 = reading the results
-  dress(skin) { this.me.skin = skin; this.hello(); }
+  dress(skin, ride) { this.me.skin = skin; this.me.k = ride | 0; this.hello(); }
   alive() { return this.racers().filter(p => !p.me && !p.dead); }
   start() {
     if (!this.me.host) return;
