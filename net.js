@@ -82,7 +82,8 @@ export class Room {
     if (code.length !== 5 || ABC.indexOf(code[0]) < 0) throw new Error('A room code has 5 letters or numbers.');
     try { await this.connect(code); } catch (e) { if (this.left) return; try { await this.connect(code); } catch (e2) { throw new Error('Could not reach the game server. Check your internet and try again.'); } }
     this.hello(true);
-    for (let i = 0; i < 25 && this.players.size < 2; i++) await new Promise(r => setTimeout(r, 200));
+    // the free servers can take several seconds before a new phone hears the room, so keep asking
+    for (let i = 1; i < 75 && this.players.size < 2 && !this.left; i++) { await new Promise(r => setTimeout(r, 200)); if (i % 5 === 0 && this.players.size < 2) this.hello(true); }
     if (this.players.size < 2) { this.leave(); throw new Error('No room found with that code. Ask your friend to keep the room open.'); }
     if (this.players.size > MAX_PLAYERS) { this.leave(); throw new Error('That room is full (' + MAX_PLAYERS + ' players).'); }
     return code;
