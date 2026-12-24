@@ -49,6 +49,7 @@ export const RIDES = [
   R('Awan', 'Fun', 450, 'cloud', { c: '#ffffff', c2: '#cfe6fb' }),
   R('Permaidani Terbang', 'Fun', 500, 'carpet', { c: '#a81f3c', c2: '#ffcf3a', c3: '#1f7f86' }),
   R('UFO', 'Fun', 800, 'ufo', { c: '#b9c6d6', c2: '#7dff9a', c3: '#5d6b80' }),
+  R('Hapi Ride', 'Two wheels', 500, 'hapi', { c: '#e3202b', c2: '#ffffff' }),
 ];
 const V = (a, b, c) => new T.Vector3(a, b, c), RB = ['#ff5a6e', '#ff9d3a', '#ffe14a', '#5fd67a', '#4aa8ff', '#a06bff'];
 function tube(k, a, b, r, c, o = {}) { const A = V(...a), D = V(...b).sub(A), L = D.length(), e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 1, 0), D.clone().normalize())); k.add(cyl(o.r2 || r, r, L, o.n || 9), c, A.x + D.x / 2, A.y + D.y / 2, A.z + D.z / 2, { r: [e.x, e.y, e.z], glow: o.glow }); }
@@ -77,7 +78,7 @@ function face(S, dir, x0, x1, lo, hi, off, n = 18, m = 5) {
   const f = (x1 > x0 ? 1 : -1) * dir; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + 1, c = a + m + 1, d = c + 1; f > 0 ? I.push(a, c, b, b, c, d) : I.push(a, b, c, b, d, c); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
-const PIX = { E: ['111', '100', '110', '100', '111'], L: ['100', '100', '100', '100', '111'], A: ['0110', '1001', '1111', '1001', '1001'], N: ['10001', '11001', '10101', '10011', '10001'], T: ['111', '010', '010', '010', '010'], R: ['1110', '1001', '1110', '1010', '1001'] };
+const PIX = { H: ['1001', '1001', '1111', '1001', '1001'], P: ['1110', '1001', '1110', '1000', '1000'], I: ['1', '1', '1', '1', '1'], D: ['1110', '1001', '1001', '1001', '1110'], 1: ['01', '11', '01', '01', '01'], E: ['111', '100', '110', '100', '111'], L: ['100', '100', '100', '100', '111'], A: ['0110', '1001', '1111', '1001', '1001'], N: ['10001', '11001', '10101', '10011', '10001'], T: ['111', '010', '010', '010', '010'], R: ['1110', '1001', '1110', '1010', '1001'] };
 function plate(k, word, y, z, dir, u) { const W = [...word].reduce((n, c) => n + PIX[c][0].length + 1, -1); let x = 0; for (const c of word) { PIX[c].forEach((row, j) => [...row].forEach((v, i) => { if (v === '1') k.add(box(u * 1.04, u * 1.04, .006), '#ffffff', dir * (x + i + .5 - W / 2) * u, y + (2 - j) * u, z, { glow: 1 }); })); x += PIX[c][0].length + 1; } }
 const curve = (...p) => t => { const x = t * (p.length - 1), i = Math.min(p.length - 2, Math.floor(x)), f = x - i, u = f * f * (3 - 2 * f); return p[i] + (p[i + 1] - p[i]) * u; };
 function wheel(r, w, o, mat) { // axle along x
@@ -200,6 +201,42 @@ function twoWheel(o, mat) {
     if (o.basket) { for (let i = 0; i < 4; i++) k.add(ring(.15 + i * .012, .012, PI * 2, 16), '#c98a4e', 0, sy - .1 + i * .07, zf - .02, { r: [PI / 2, 0, 0] }); for (let i = 0; i < 10; i++) k.add(cyl(.008, .008, .24, 4), '#c98a4e', Math.cos(i * .628) * .17, sy, zf - .02 + Math.sin(i * .628) * .17); for (let i = 0; i < 4; i++) k.add(ball(.06, 9), ['#ff5f8f', '#ffd23f', '#ffffff', '#ff8a3c'][i], Math.cos(i * 1.6) * .08, sy + .16, zf - .02 + Math.sin(i * 1.6) * .08); k.add(ball(.05, 9), '#ff3a2c', 0, sy - .12, zr + .1, { glow: 1 }); }
     if (o.lie) { k.add(rbox(.2, .05, .66, .02), o.c2, 0, sy + .08, .34); } U = { mode: o.lie ? 'lie' : 'sit', hip: sy + .1, z: .26, knee: .62, arm: .82, tilt: -.16 };
   }
+  if (o.t === 'hapi') { // electric rental scooter: tall faceted apron, LED visor lamp, winged bar cowl, crate on the tail
+    const K = '#15151a', G = '#2b2c33', W2 = '#f4fbff', r = .28, zf = -.8, zr = .68, th = .3, Oy = .535, Oz = -.66, c = Math.cos(th), sn = Math.sin(th);
+    const on = (g, col, x, y, z, q = {}) => k.add(g, col, x, Oy + y * c - z * sn, Oz + y * sn + z * c, { ...q, r: [th + (q.rx || 0), q.ry || 0, q.rz || 0] }), pt = (x, y, z) => [x, Oy + y * c - z * sn, Oz + y * sn + z * c];
+    const slab = (p, d, bv = .018) => { const h = new T.Shape(); p.forEach(([x, y], i) => i ? h.lineTo(x, y) : h.moveTo(x, y)); return new T.ExtrudeGeometry(h, { depth: d, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelSegments: 2 }); }, mir = p => [...p, ...p.slice().reverse().map(([x, y]) => [-x, y])];
+    add(r, .13, { rim: '#3a3b44', dish: '#0c0c10', spokes: 5 }, 0, zf); add(r, .15, { rim: '#3a3b44', dish: '#0c0c10', spokes: 5 }, 0, zr);
+    // apron, its two folded side cheeks and the black inner leg shield
+    on(slab(mir([[-.12, .0], [-.225, .17], [-.255, .33], [-.215, .5], [-.165, .68]]), .1), o.c, 0, 0, -.05);
+    for (const s of [-1, 1]) { on(slab(s > 0 ? [[0, .14], [.13, .2], [.13, .5], [0, .62]] : [[0, .62], [-.13, .5], [-.13, .2], [0, .14]], .035, .012), o.c, s * .2, 0, .03, { ry: s * -.75 }); tube(k, pt(s * .16, .6, -.075), pt(s * .235, .33, -.075), .007, '#ffb9a8'); }
+    on(slab(mir([[-.15, .02], [-.27, .2], [-.27, .5], [-.17, .66]]), .05, .012), K, 0, 0, .075);
+    // lamp: black visor, white light frame, bright centre lens
+    on(slab(mir([[-.1, .015], [-.19, .15], [-.222, .3], [-.13, .235]]), .012, .006), K, 0, 0, -.082);
+    const fr = [[-.212, .285], [-.183, .155], [-.1, .03], [.1, .03], [.183, .155], [.212, .285]], inn = [[-.205, .28], [-.12, .215], [.12, .215], [.205, .28]], low = [[-.165, .15], [-.085, .095], [.085, .095], [.165, .15]];
+    for (const [L, w] of [[fr, .013], [inn, .011], [low, .009]]) for (let i = 0; i < L.length - 1; i++) { tube(k, pt(...L[i], -.1), pt(...L[i + 1], -.1), w, W2, { glow: 1 }); k.add(ball(w, 6), W2, ...pt(...L[i + 1], -.1), { glow: 1 }); }
+    on(rbox(.15, .075, .02, .02), W2, 0, .155, -.098, { glow: 1 }); for (const s of [-1, 1]) on(rbox(.055, .06, .018, .012), '#b9d8ee', s * .122, .165, -.096, { rz: s * .5, glow: 1 }); k.halo('#eaf6ff', ...pt(0, .15, -.16), .62, 0, .6);
+    // name and plate
+    const text = (w, x0, y, u, z, col) => { const W3 = [...w].reduce((n, q) => n + PIX[q][0].length + 1, -1); let x = 0; for (const q of w) { PIX[q].forEach((row, j) => [...row].forEach((v, i) => { if (v === '1') on(box(u * 1.06, u * 1.06, .008), col, x0 - (x + i + .5 - W3 / 2) * u, y + (2 - j) * u, z, { glow: 1 }); })); x += PIX[q][0].length + 1; } };
+    text('HAPI', 0, .575, .0165, -.072, o.c2); text('RIDE', 0, .475, .0165, -.072, o.c2); on(rbox(.2, .085, .014, .008), K, 0, .37, -.073); text('HR1', 0, .37, .0125, -.083, '#ffffff');
+    // front mudguard and fork
+    for (let i = 0; i < 9; i++) { const a = -.8 + i * .19; k.add(rbox(.19 - Math.abs(i - 4) * .008, .03, .1, .012), o.c, 0, r + Math.cos(a) * (r + .045), zf + Math.sin(a) * (r + .045), { r: [a, 0, 0] }); } for (const s of [-1, 1]) { k.add(rbox(.025, .15, .22, .02), o.c, s * .095, r + .2, zf + .02, { r: [.3, 0, 0] }); tube(k, [s * .1, r, zf], [s * .085, .72, zf + .14], .026, K); }
+    // bar cowl with twin slim lamps, screen, grips, brake levers, long-stalk mirrors
+    const by = 1.29, bz = -.41; k.add(slab(mir([[-.05, -.09], [-.2, -.02], [-.33, .07], [-.29, .12], [-.12, .075]]), .11, .02), o.c, 0, by, bz - .13, { r: [.45, 0, 0] });
+    for (const s of [-1, 1]) { const e = (x, y, z) => [s * x, by + y * Math.cos(.45) - z * Math.sin(.45), bz - .13 + y * Math.sin(.45) + z * Math.cos(.45)]; tube(k, e(.09, -.035, -.022), e(.285, .062, -.022), .023, K); tube(k, e(.1, -.03, -.04), e(.27, .055, -.04), .008, W2, { glow: 1 });
+      tube(k, [s * .2, by + .03, bz - .02], [s * .42, by + .035, bz + .07], .026, K); k.add(cyl(.036, .036, .13, 12), G, s * .4, by + .035, bz + .06, { r: [0, s * -.38, PI / 2] }); tube(k, [s * .28, by + .02, bz - .05], [s * .46, by + .005, bz + .0], .01, '#c9ced8'); tube(k, [s * .24, by + .05, bz - .02], [s * .37, by + .34, bz - .0], .011, K); k.add(rbox(.17, .1, .03, .03), K, s * .41, by + .38, bz, { r: [0, 0, s * .22] }); k.add(rbox(.145, .078, .01, .02), '#8fa6bd', s * .41, by + .38, bz + .018, { r: [0, 0, s * .22] }); }
+    k.add(rbox(.2, .1, .02, .015), K, 0, by + .06, bz - .0, { r: [-.7, 0, 0] }); k.add(rbox(.15, .06, .01, .008), '#8ff0ff', 0, by + .072, bz + .008, { r: [-.7, 0, 0], glow: 1 }); k.add(rbox(.045, .06, .02, .006), '#ff5a4a', 0, by + .075, bz - .1, { r: [.45, 0, 0] });
+    // floor, battery box, body, seat
+    k.add(rbox(.2, .3, .12, .03), K, 0, .46, -.52, { r: [.3, 0, 0] }); k.add(rbox(.4, .07, .66, .025), K, 0, .3, -.21); k.add(box(.32, .012, .46), '#3a3b44', 0, .34, -.18); for (const s of [-1, 1]) k.add(rbox(.03, .06, .6, .012), o.c, s * .205, .305, -.16);
+    k.add(loft([[.06, .3, .74, .13, .1], [.16, .27, .79, .19, .1], [.45, .3, .81, .2, .1], [.8, .48, .84, .17, .1], [1.0, .6, .84, .11, .1]], 28, .6), G); for (const s of [-1, 1]) { k.add(loft([[.1, .46, .66, .012], [.24, .4, .76, .035], [.6, .5, .81, .035], [.92, .66, .85, .02], [1.02, .74, .83, .008]], 18, .7), o.c, s * .175, 0, 0); tube(k, [s * .213, .55, .25], [s * .2, .74, .84], .008, '#ffb9a8'); }
+    k.add(loft([[.04, .8, .87, .1], [.14, .78, .9, .16], [.45, .78, .885, .17], [.62, .79, .94, .165], [.86, .82, .95, .13], [.94, .85, .92, .07]], 26, .6), K);
+    // tail: light bar, mudguard, plate, rack and crate
+    k.add(rbox(.27, .1, .05, .02), o.c, 0, .75, 1.0); k.add(rbox(.24, .045, .03, .014), '#ff2c2c', 0, .765, 1.026, { glow: 1 }); for (const s of [-1, 1]) k.add(ball(.03, 10), '#ff9d2e', s * .165, .74, .99, { glow: 1 }); k.halo('#ff2c2c', 0, .765, 1.06, .42, 0, .55);
+    k.add(rbox(.17, .24, .03, .012), K, 0, .56, 1.03, { r: [-.25, 0, 0] }); k.add(rbox(.19, .09, .014, .008), '#0c0c10', 0, .57, 1.052, { r: [-.25, 0, 0] }); plate(k, 'HR1', .572, 1.066, 1, .0125);
+    for (const s of [-1, 1]) { tube(k, [s * .12, .86, .74], [s * .13, .94, 1.12], .014, K); tube(k, [s * .13, r, zr], [s * .14, .66, .74], .026, '#c9ced8'); }
+    const cy = 1.07, cz = 1.03; k.add(rbox(.44, .025, .36, .01), '#8c9198', 0, cy - .12, cz); for (const y of [-.07, 0, .07, .13]) { const e = y > .1 ? .045 : .03; for (const s of [-1, 1]) { k.add(rbox(.018, e, .38, .006), '#a4a9b1', s * .225, cy + y, cz); k.add(rbox(.46, e, .018, .006), '#a4a9b1', 0, cy + y, cz + s * .185); } } for (const a of [-1, 1]) for (const d of [-1, 1]) k.add(rbox(.03, .28, .03, .008), '#8c9198', a * .22, cy + .01, cz + d * .18);
+    k.add(rbox(.34, .075, .012, .008), o.c, 0, cy + .035, cz + .2); plate(k, 'HAPIRIDE', cy + .035, cz + .212, 1, .0098);
+    U = { mode: 'sit', hip: .95, z: .28, knee: .95, arm: 1.12, tilt: -.04, sound: 'motor' };
+  }
   if (o.t === 'moto' || o.t === 'chop' || o.t === 'super' || o.t === 'vesp') {
     const t = o.t, r = t === 'super' ? .33 : t === 'vesp' ? .22 : .31, zf = t === 'chop' ? -1.02 : t === 'vesp' ? -.62 : -.7, zr = t === 'vesp' ? .55 : .66, hb = t === 'chop' ? 1.28 : t === 'super' ? .92 : 1.06, hz = t === 'chop' ? -.36 : -.46, rw = t === 'super' ? .2 : t === 'chop' ? .24 : .12; add(r, t === 'super' ? .13 : .1, { rim: t === 'vesp' ? '#fff6e2' : t === 'chop' ? '#c9ced8' : o.c2, spokes: t === 'super' ? 5 : 8 }, 0, zf); add(r, rw, { rim: t === 'vesp' ? '#fff6e2' : t === 'chop' ? '#c9ced8' : o.c2, spokes: t === 'super' ? 5 : 8 }, 0, zr);
     for (const s of [-1, 1]) tube(k, [s * .085, r, zf], [s * .07, hb - .14, hz], .026, t === 'super' ? '#ffcf3a' : '#c9ced8');
@@ -231,6 +268,6 @@ function odd(o, mat) {
 }
 export function ride(i, mat, auto) {
   let o = RIDES[i] || RIDES[0]; if (o.auto) o = { ...o, c: auto[0], c2: auto[1] };
-  if (o.t === 'car') return car(o, mat); if (['kick', 'bike', 'moto', 'chop', 'super', 'vesp'].includes(o.t)) return twoWheel(o, mat); if (o.t !== 'deck') return odd(o, mat);
+  if (o.t === 'car') return car(o, mat); if (['kick', 'bike', 'moto', 'chop', 'super', 'vesp', 'hapi'].includes(o.t)) return twoWheel(o, mat); if (o.t !== 'deck') return odd(o, mat);
   const g = new T.Group(), k = new Kit(); deck(k, o); g.add(k.mesh(mat)); g.userData = { mode: 'board', hip: .26, wheels: boardWheels(g, mat, o.auto ? o.c2 : o.c3 === '#17161b' ? '#e2352f' : o.c2, o.long ? [-.8, .8] : [-.55, .55]) }; return g;
 }
