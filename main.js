@@ -62,7 +62,7 @@ function event(e, o) {
   else if (e === 'boing') world.burst(x, y + .1, .2, ['#c9ff3a', '#ff3d8b', '#ffffff'], 12, 3);
   else if (e === 'board') { world.burst(x, y + .2, 0, ['#ffcf3a', '#fff', '#5ad1c4'], 18, 4); say('Skateboard!', .9); }
   else if (e === 'boardbreak') { world.shake = .9; world.burst(x, y + .4, 0, ['#ffcf3a', '#c08a4e', '#fff5df', '#d6352f'], 34, 5); say('Saved by the board!', 1); }
-  else if (e === 'level') { say('Level ' + o + ': ' + ZNAME[(o - 1) % 5], 1.6); setTempo(1 + Math.min(.5, (o - 1) * .07)); }
+  else if (e === 'level') { say(o === 30 ? 'Level 30: Mode Gila!' : 'Level ' + o + ': ' + ZNAME[(o - 1) % 5], o === 30 ? 2.6 : 1.6); if (o === 30) { world.shake = 1; sfx('honk'); } setTempo(1 + Math.min(.5, (o - 1) * .07) + (o >= 30 ? .12 : 0)); }
   else if (e === 'bump') { world.shake = .7; }
   else if (e === 'shieldbreak') { world.shake = .8; world.burst(x, y + 1, 0, ['#8a5a34', '#fffaf0'], 26, 5); }
   else if (e === 'land' && run.slide <= 0) world.burst(x, y + .05, .2, ['#d9c7a8'], 4, 1.6);

@@ -3,8 +3,9 @@ export const LANE = 2.3, ROOF = 2.4, RAMP = 4.5, VIEW = 125, ZONE = 420;
 export function rng(a) {
   return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
+export const INSANE = 29 * ZONE; // level 30: more lorries, longer buses, tighter gaps, more speed
 // starts brisk, climbs fast, and never quite stops climbing
-export const speedAt = d => 15 + 19 * (1 - Math.exp(-d / 1100)) + Math.min(6, d / 1500);
+export const speedAt = d => 15 + 19 * (1 - Math.exp(-d / 1100)) + Math.min(6, d / 1500) + Math.max(0, Math.min(6, (d - INSANE) / 1200));
 export const BOARD_TIME = 20, BOARD_WAIT = 25;
 const G = 36, JUMP = 12, HIGH = 17.6; // spring shoes clear banners and reach lorry roofs
 export const POWERS = ['magnet', 'shield', 'double', 'wau', 'shoes', 'rocket'];
@@ -28,27 +29,29 @@ export class Run {
   row() {
     const R = this.R, d = this.gen, v = speedAt(d), hard = Math.min(1, d / 1400);
     this.safe = Math.max(-1, Math.min(1, this.safe + Math.floor(R() * 3) - 1));
+    const wild = d >= INSANE;
     let len = 1, pat = ''; const kinds = [];
     const pr = R(), pk = R();
-    if (d > 220 && pr < .3 && !this.busy.some(b => b > d)) pat = pk < .26 ? 'jump' : pk < .5 ? 'slide' : pk < .8 ? 'alley' : 'rush';
+    if (d > 220 && pr < (wild ? .42 : .3) && !this.busy.some(b => b > d)) pat = pk < (wild ? .2 : .26) ? 'jump' : pk < (wild ? .4 : .5) ? 'slide' : pk < (wild ? .94 : .8) ? 'alley' : 'rush';
     for (let l = -1; l <= 1; l++) {
       const r = R(), r2 = R(), r3 = R(); let k = 'none';
-      if (pat === 'jump') k = 'low'; else if (pat === 'slide') k = 'high'; else if (pat === 'alley') k = l === this.safe ? 'none' : 'truck'; else if (pat === 'rush') k = 'none';
+      if (pat === 'jump') k = 'low'; else if (pat === 'slide') k = 'high'; else if (pat === 'alley') k = l !== this.safe ? 'truck' : !wild || r < .2 ? 'none' : r < .6 ? 'low' : 'high'; else if (pat === 'rush') k = 'none';
       else if (this.busy[l + 1] > d) k = 'none';
-      else if (l === this.safe) k = r < .3 ? 'none' : r < .56 ? 'low' : r < .8 ? 'high' : 'ramp';
+      else if (l === this.safe) k = wild ? (r < .08 ? 'none' : r < .42 ? 'low' : r < .76 ? 'high' : 'ramp') : r < .3 ? 'none' : r < .56 ? 'low' : r < .8 ? 'high' : 'ramp';
+      else if (wild) k = r < .08 ? 'low' : r < .16 ? 'high' : r < .76 ? 'truck' : 'move';
       else k = r < .16 - .1 * hard ? 'none' : r < .34 ? 'low' : r < .48 ? 'high' : r < .86 - .26 * hard ? 'truck' : (hard > .1 ? 'move' : 'truck');
       kinds.push(k);
       if (k === 'none') continue;
       const o = { k, l, d, len: 0, skin: Math.floor(r3 * (k === 'high' ? 3 : 4)) };
       if (k === 'low' && o.skin === 3) { if (hard > .2 && !pat) o.roll = r2 < .5 ? -1 : 1; else o.skin = 0; }
       if (k === 'truck' || k === 'ramp' || k === 'move') {
-        o.len = pat === 'alley' || r2 >= .5 ? 14 : 9; o.move = k === 'move' ? .35 + .3 * hard : 0; o.ramp = k === 'ramp';
+        o.len = wild ? (r2 < .2 ? 9 : r2 < .55 ? 14 : 20) : pat === 'alley' || r2 >= .5 ? 14 : 9; o.move = k === 'move' ? .35 + .3 * hard : 0; o.ramp = k === 'ramp';
         len = Math.max(len, o.len + (o.ramp ? RAMP : 0));
         if (o.move) this.busy[l + 1] = d + o.len + 70 * o.move + 2;
       }
       this.obs.push(o);
     }
-    const sk = kinds[this.safe + 1], gap = v * (pat === 'rush' ? 1.5 : 1.22 - .32 * hard - .1 * Math.min(1, d / 5000));
+    const sk = kinds[this.safe + 1], gap = v * (pat === 'rush' ? 1.5 : 1.22 - .32 * hard - .1 * Math.min(1, d / 5000) - (wild ? .05 + .05 * Math.min(1, (d - INSANE) / 8000) : 0));
     this.rows.push({ d, l: this.safe, k: sk, len });
     const zig = R();
     if (pat === 'rush') { let l = this.safe; for (let i = 0; i < 18; i++) { if (i % 6 === 5) l = l === 0 ? (zig < .5 ? -1 : 1) : 0; this.items.push({ k: 'coin', l, d: d - 4 + i * Math.max(1.9, v * .075), y: .6 }); } this.safe = l; }
