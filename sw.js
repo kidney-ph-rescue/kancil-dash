@@ -1,4 +1,4 @@
-const V = 'kancil-dash-23';
+const V = 'kancil-dash-24';
 const FILES = ['./', 'index.html', 'main.js', 'world.js', 'kit.js', 'models.js', 'rides.js', 'ocean.js', 'maps.js', 'board.js', 'props.js', 'course.js', 'arcade.js', 'play.js', 'rally.js', 'badminton.js', 'volley.js', 'pins.js', 'bowling.js', 'circuit.js', 'race.js', 'wire.js', 'kart.js', 'party.js', 'climb.js', 'table.js', 'backdrop.js', 'g5.webp', 'g6.webp', 'g7.webp', 'g8.webp', 'g9.webp', 'g0.webp', 'g1.webp', 'g2.webp', 'g3.webp', 'g4.webp', 'net.js', 'audio.js', 'voice.js', 'peerjs.min.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'three.min.js', 'bagel.woff2', 'thumbs.webp', 'rides.webp'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {

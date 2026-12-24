@@ -67,20 +67,14 @@ export class Room {
     this.round = 0; this.cb = { onChange, onStart, onLost };
   }
   async create() {
-    const start = Math.floor(Math.random() * ABC.length);
-    for (let k = 0; k < this.brokers.length; k++) {
-      let i = Math.floor(start / this.brokers.length) * this.brokers.length + k;
-      if (i >= ABC.length) i = k;
-      let code = ABC[i];
-      while (code.length < 5) code += ABC[Math.floor(Math.random() * ABC.length)];
-      try { await this.connect(code); this.me.host = true; this.hello(); return code; } catch (e) {}
-    }
-    throw new Error('Could not reach the game server. Check your internet and try again.');
+    let code = ''; while (code.length < 5) code += ABC[Math.floor(Math.random() * ABC.length)];
+    try { await this.connect(code); } catch (e) { throw new Error('Could not reach the game server. Check your internet and try again.'); }
+    this.me.host = true; this.hello(); return code;
   }
   async join(code) {
     code = cleanCode(code);
     if (code.length !== 5 || ABC.indexOf(code[0]) < 0) throw new Error('A room code has 5 letters or numbers.');
-    try { await this.connect(code); } catch (e) { if (this.left) return; try { await this.connect(code); } catch (e2) { throw new Error('Could not reach the game server. Check your internet and try again.'); } }
+    try { await this.connect(code); } catch (e) { if (this.left) return; throw new Error('Could not reach the game server. Check your internet and try again.'); }
     this.hello(true);
     // the free servers can take several seconds before a new phone hears the room, so keep asking
     for (let i = 1; i < 75 && this.players.size < 2 && !this.left; i++) { await new Promise(r => setTimeout(r, 200)); if (i % 5 === 0 && this.players.size < 2) this.hello(true); }
@@ -88,22 +82,26 @@ export class Room {
     if (this.players.size > MAX_PLAYERS) { this.leave(); throw new Error('That room is full (' + MAX_PLAYERS + ' players).'); }
     return code;
   }
-  async connect(code) {
-    this.code = code; this.base = 'kancildash/v3/' + code + '/';
-    const url = this.brokers[ABC.indexOf(code[0]) % this.brokers.length];
-    const m = new Mqtt(url);
-    await m.open(this.base + '+', (t, x) => this.recv(t, x), () => this.reconnect());
-    this.m = m;
-    clearInterval(this.beat);
+  // Every phone uses all the free servers at the same time and ignores the copies, so one server being down or split does not matter.
+  // Ready as soon as the first one answers; the others are added when they connect.
+  connect(code) {
+    this.code = code; this.base = 'kancildash/v3/' + code + '/'; this.links = this.brokers.map(url => ({ url })); clearInterval(this.beat);
     this.beat = setInterval(() => { this.hello(); this.sweep(); }, 1500);
+    return new Promise((ok, fail) => { let bad = 0; for (const l of this.links) this.link(l).then(up => { if (up) ok(); else if (++bad === this.links.length) { clearInterval(this.beat); fail(new Error('connect')); } }); });
   }
-  async reconnect() {
-    for (let i = 0; i < 4 && !this.left; i++) {
-      try { await this.connect(this.code); if (this.left) this.m.close(); return; } catch (e) { await new Promise(r => setTimeout(r, 1000)); }
-    }
-    if (!this.left) { this.leave(); this.cb.onLost(); }
+  get online() { return !!this.links && this.links.some(l => l.up); }
+  async link(l) {
+    const m = l.m = new Mqtt(l.url); l.tries = (l.tries || 0) + 1;
+    try { await m.open(this.base + '+', (t, x) => this.recv(t, x), () => { l.up = false; l.tries = 0; if (!this.online) this.down = this.down || Date.now(); this.again(l, 700); }); } catch (e) { this.again(l, Math.min(20000, 3000 * l.tries)); return false; }
+    if (this.left) { m.close(); return false; } l.up = true; l.tries = 0; this.down = 0; this.hello(this.players.size < 2 && !this.me.host); return true;
   }
-  send(o) { if (this.m) this.m.send(this.base + this.id, JSON.stringify(o)); }
+  again(l, ms) { if (!this.left) setTimeout(() => { if (!this.left && !l.up) this.link(l); }, ms); }
+  send(o) { if (!this.links) return; o._ = this.sq = (this.sq || 0) + 1; const t = JSON.stringify(o); for (const l of this.links) if (l.up) l.m.send(this.base + this.id, t); }
+  // true the first time a message arrives; copies from the other servers and out-of-date positions are dropped
+  fresh(id, o) {
+    if (!Number.isInteger(o._)) return true; const S = this.heard || (this.heard = new Map()); let h = S.get(id); if (!h) S.set(id, h = { max: 0, set: new Set() }); if (h.set.has(o._) || o._ < h.max - 300) return false; h.set.add(o._); const old = o._ < h.max; h.max = Math.max(h.max, o._); if (h.set.size > 700) for (const v of h.set) if (v < h.max - 300) h.set.delete(v);
+    return !(old && (o.t === 'p' || o.t === 'hi' || (o.t === 'g' && o.m && !o.m.e && !o.m.v && !o.m.st && !o.m.o)));
+  }
   hello(ask) {
     const p = this.me, o = { t: 'hi', n: p.name, s: p.skin, k: p.k | 0, h: p.host ? 1 : 0, r: p.racing, d: +p.d.toFixed(1), x: p.dead ? 1 : 0, v: p.v || '', m: p.m ? 1 : 0, b: p.b || 0, e: p.team, u: p.car };
     if (p.host) { o.G = this.game; o.O = this.opts; }
@@ -116,7 +114,7 @@ export class Room {
     const id = topic.slice(this.base.length);
     if (id === this.id || !/^[a-z0-9]{1,12}$/.test(id) || text.length > 1400 || this.left) return;
     let o; try { o = JSON.parse(text); } catch (e) { return; }
-    if (!o || typeof o !== 'object') return;
+    if (!o || typeof o !== 'object' || !this.fresh(id, o)) return;
     let p = this.players.get(id);
     if (o.t === 'bye') { if (p) { this.players.delete(id); this.elect(); this.cb.onChange(); } return; }
     if (!p) {
@@ -179,6 +177,7 @@ export class Room {
     for (const p of this.players.values()) if (!p.me && !p.dead && Date.now() - p.moved > 12000) { p.dead = true; ch = true; } // frozen phone counts as out
     for (const p of [...this.players.values()]) if (!p.me && Date.now() - p.seen > 9000) { this.players.delete(p.id); ch = true; }
     if (ch) { this.elect(); this.cb.onChange(); }
+    if (this.down && now - this.down > 25000 && !this.left) { this.leave(); this.cb.onLost(); }
   }
   elect() {
     const all = [...this.players.values()];
@@ -186,5 +185,5 @@ export class Room {
   }
   racers() { return [...this.players.values()].filter(p => this.inRace && this.inRace.has(p.id)).sort((a, b) => b.d - a.d || (a.id < b.id ? -1 : 1)); }
   finished() { return this.racers().every(p => p.dead); }
-  leave() { if (this.left) return; this.send({ t: 'bye' }); this.left = true; clearInterval(this.beat); if (this.voice) this.voice.close(); const m = this.m; if (m) setTimeout(() => m.close(), 150); }
+  leave() { if (this.left) return; this.send({ t: 'bye' }); this.left = true; clearInterval(this.beat); if (this.voice) this.voice.close(); const L = this.links || []; setTimeout(() => { for (const l of L) if (l.m) l.m.close(); }, 150); }
 }
