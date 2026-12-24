@@ -95,7 +95,7 @@ export class World {
     g.add(b.mesh(), top); g.scale.setScalar(.66); g.userData = { jaw: top, arms }; return g;
   }
   resize() { const w = innerWidth, h = innerHeight; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.tall = w < h; this.fov = this.tall ? 64 : 50; this.cam.updateProjectionMatrix(); this.sky.uniforms.asp.value = w / h; }
-  setSkin(i) { if (i === this.skin) return; if (this.me) this.s.remove(this.me); this.skin = i; this.me = character(i); setRide(this.me, this.ride || 0); this.s.add(this.me); this.spin = .9; }
+  setSkin(i) { if (i === this.skin) return; if (this.me) this.me.removeFromParent(); this.skin = i; this.me = character(i); setRide(this.me, this.ride || 0); this.s.add(this.me); this.spin = .9; }
   setRide(i) { if (i === this.ride) return; this.ride = i; setRide(this.me, i); this.spin = .9; }
   take(key, make) { const f = this.free[key]; let m = f && f.pop(); if (!m) { m = inst(this.proto[key] || (this.proto[key] = make())); m.userData.key = key; m.userData.lit = m.children.filter(c => c.material === LIT); this.s.add(m); } m.visible = true; m.rotation.set(0, 0, 0); m.position.set(0, 0, 0); m.scale.setScalar(1); return m; }
   give(m) { m.visible = false; (this.free[m.userData.key] || (this.free[m.userData.key] = [])).push(m); }
@@ -213,7 +213,9 @@ export class World {
     const sx = (Math.random() - .5) * this.shake * .5, a = (1 - e) * 2.65, rad = (tall ? 6.1 : 6) + (this.far = (this.far || 0) + ((mode === 'menu' && this.showRide ? me.userData.board.userData.big ? 3.6 : .9 : 0) - (this.far || 0)) * Math.min(1, dt * 8)), px = Math.sin(a) * rad, pz = Math.cos(a) * rad, cy = 1.5 + e * (tall ? 3.5 : 2.9) + this.cy * e;
     this.cam.fov = this.fov + this.kick * 12 * e; this.cam.position.set(this.cx * e + px * (1 - e) + sx, cy, pz * (1 - e) + e * ((tall ? 6.9 : 7.1) - this.kick * .7)); this.cam.lookAt(this.cx * e + (tall ? 0 : 2.3) * (1 - e) + sx, (tall ? .95 : 1.1) * (1 - e) + e * (1.5 + this.cy), -e * 6.5); this.cam.rotateZ(-lean * .05 * e);
     this.vo += ((mode === 'menu' && tall ? this.pick || 0 : 0) - this.vo) * Math.min(1, dt * 9); const W = innerWidth, H = innerHeight; if (Math.abs(this.vo) > .002) tall ? this.cam.setViewOffset(W, H, 0, this.vo * H, W, H) : this.cam.setViewOffset(W, H, this.vo * W, 0, W, H); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix();
-    this.r.render(this.s, this.cam);
+    // other games: same character and camera angle, but standing in that game's own place
+    if (mode === 'menu' && this.bk) { const B = this.bk; if (me.parent !== B.rig) B.rig.add(me); const c = this.cam2 || (this.cam2 = new T.PerspectiveCamera()); c.copy(this.cam); c.far = 1400; c.position.applyQuaternion(B.q).add(B.rig.position); c.quaternion.premultiply(B.q); c.updateProjectionMatrix(); bend.value.set(0, 0); if (B.tick) B.tick(this.t, dt); this.r.shadowMap.enabled = true; this.r.render(B.s, c); return; }
+    if (me.parent !== this.s) this.s.add(me); this.r.render(this.s, this.cam);
     if (live) { this.ft = (this.ft || 16) * .97 + dt * 1000 * .03; this.fc = (this.fc || 0) + 1; if (this.fc > 100 && this.ft > 23) { this.fc = 0; if (this.r.shadowMap.enabled && this.sun.castShadow && this.dpr <= 1.5) { this.sun.castShadow = false; this.lite = true; } else if (this.dpr > .8) { this.dpr = Math.max(.8, this.dpr * .8); this.r.setPixelRatio(this.dpr); this.resize(); } } }
   }
 }

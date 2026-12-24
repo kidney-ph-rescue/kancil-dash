@@ -128,7 +128,7 @@ export class Room {
       p.name = cleanName(o.n); p.skin = num(o.s, 0, 9999) | 0; p.k = num(o.k, 0, 9999) | 0; p.host = !!o.h;
       if (this.board && o.i) { p.pid = String(o.i); this.board.meet(p.pid, { n: p.name, s: p.skin, d: o.B, p: o.P, w: o.W, g: o.g }, true); }
       p.racing = num(o.r, 0, 1e6);
-      p.v = String(o.v || '').replace(/[^a-z0-9]/g, '').slice(0, 8); p.m = !!o.m; p.b = num(o.b, 0, 3) | 0; p.team = o.e ? 1 : 0; p.car = o.u ? 1 : 0; if (p.host && !this.me.host) { this.game = num(o.G, 0, 9) | 0; this.opts = Array.isArray(o.O) ? o.O.slice(0, 8).map(v => num(v, 0, 9) | 0) : []; }
+      p.v = String(o.v || '').replace(/[^a-z0-9]/g, '').slice(0, 8); p.m = !!o.m; p.b = num(o.b, 0, 3) | 0; p.team = o.e ? 1 : 0; p.car = o.u ? 1 : 0; if (p.host && !this.me.host) { this.game = num(o.G, 0, 30) | 0; this.opts = Array.isArray(o.O) ? o.O.slice(0, 8).map(v => num(v, 0, 9) | 0) : []; }
       if (o.x && p.racing === this.round) { p.dead = true; p.d = num(o.d, 0, 1e6); }
       if (o.q) this.hello();
       if (p.host && this.me.host && p.id < this.id) this.me.host = false;
@@ -148,7 +148,7 @@ export class Room {
     }
   }
   begin(seed, o = {}) {
-    this.seed = seed; this.live = num(o.G, 0, 9) | 0; this.lopts = Array.isArray(o.O) ? o.O.slice(0, 8).map(v => num(v, 0, 9) | 0) : []; this.list = Array.isArray(o.L) ? o.L.slice(0, MAX_PLAYERS).filter(q => Array.isArray(q) && /^[a-z0-9]{1,12}$/.test(q[0])).map(q => [q[0], q[1] ? 1 : 0, num(q[2], 0, 9999) | 0]) : null;
+    this.seed = seed; this.live = num(o.G, 0, 30) | 0; this.lopts = Array.isArray(o.O) ? o.O.slice(0, 8).map(v => num(v, 0, 9) | 0) : []; this.list = Array.isArray(o.L) ? o.L.slice(0, MAX_PLAYERS).filter(q => Array.isArray(q) && /^[a-z0-9]{1,12}$/.test(q[0])).map(q => [q[0], q[1] ? 1 : 0, num(q[2], 0, 9999) | 0]) : null;
     for (const p of this.players.values()) { p.d = 0; p.dead = !!this.live; p.at = 0; p.moved = Date.now(); p.y = 0; p.lane = 0; p.f = 0; }
     this.me.racing = this.round; this.inRace = new Set([...this.players.keys()]);
     this.cb.onStart(seed, this.live, this.lopts, this.list);
@@ -161,7 +161,7 @@ export class Room {
   side(t) { this.me.team = t; this.hello(); this.cb.onChange(); }
   alive() { return this.racers().filter(p => !p.me && !p.dead); }
   start() {
-    if (!this.me.host) return; const L = this.game ? [...this.players.values()].map(p => [p.id, p.team ? 1 : 0, p.car ? p.k | 0 : 0]) : null; if (L && this.game === 2 && L.length > 4) L.push(...L.splice(0, (this.round * (L.length - 4)) % L.length)); // badminton seats four: take turns sitting out
+    if (!this.me.host) return; const L = this.game ? [...this.players.values()].map(p => [p.id, p.team ? 1 : 0, p.car || this.game === 5 ? p.k | 0 : 0]) : null; if (L && this.cap && L.length > this.cap) L.push(...L.splice(0, (this.round * (L.length - this.cap)) % L.length)); // more people than seats: take turns sitting out
     this.round++; this.startedAt = Date.now();
     const seed = 1 + Math.floor(Math.random() * 4e9);
     const o = { t: 'go', R: this.round, S: seed, G: this.game, O: this.opts, ...(L ? { L } : {}) }; this.send(o);

@@ -1,7 +1,7 @@
 {
  "name": "Kancil Arcade",
  "short_name": "Kancil Arcade",
- "description": "Five games in one link: runner, racing, badminton, volleyball, bowling. Offline or online with friends.",
+ "description": "Ten games in one link: runner, racing, karts, badminton, volleyball, bowling, climbing, party and board games. Offline or online with friends.",
  "start_url": "./",
  "scope": "./",
  "display": "fullscreen",

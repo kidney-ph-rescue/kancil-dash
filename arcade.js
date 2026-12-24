@@ -1,10 +1,11 @@
 // The list of games, their settings, and how a match is put together. Every phone in a room runs build() with the same
 // seed, settings and player list, so they all get the same teams and the same computer players.
 import { SKINS } from './models.js';
+import { RIDES } from './rides.js';
 const LV = { k: 'lv', n: 'Level', v: [['Easy', 0], ['Medium', 1], ['Hard', 2]], d: 1 };
 export const GAMES = [
   { id: 'dash', a: 'Kancil', b: 'Dash', tag: 'Endless runner', go: 'Start race', max: 12, same: 'Take turns on the exact same course. Works with no internet.' },
-  { id: 'race', a: 'Kancil', b: 'GP', tag: 'Formula racing, 1–12 players', go: 'Start race', max: 12, file: './race.js', cls: 'Race', min: 8, same: 'Take turns in the same race. The fastest time wins.', how: 'Steer on the left. Hold BOOST on the straights, BRAKE before tight corners. The camera button switches cockpit and outside view.', opt: [
+  { id: 'race', a: 'Kancil', b: 'GP', tag: 'Formula racing, 1–12 players', go: 'Start race', max: 12, file: './race.js', cls: 'Race', min: 8, turns: 'time', same: 'Take turns in the same race. The fastest time wins.', how: 'Steer on the left. Hold BOOST on the straights, BRAKE before tight corners. The camera button switches cockpit and outside view.', opt: [
     { k: 'track', n: 'Circuit', v: [['Sawah', 0], ['Pantai', 1], ['Kota', 2]], d: 0 }, { k: 'laps', n: 'Laps', v: [['2', 2], ['3', 3], ['5', 5]], d: 1 }, LV,
     { k: 'easy', n: 'Driving', v: [['Easy', 1], ['Pro', 0]], d: 0, own: 1, note: ['Gas is automatic, with help in the corners', 'You do gas, brake and every corner yourself'] }, { k: 'car', n: 'Car', v: [['Formula', 0], ['My ride', 1]], d: 0, own: 1 }] },
   { id: 'smash', a: 'Kancil', b: 'Smash', tag: 'Badminton, up to 4 players', go: 'Start match', max: 4, teams: 1, split: 1, file: './badminton.js', cls: 'Badminton', same: 'Two players on one phone. Hold it upright and sit face to face, or sideways and sit side by side.', how: 'Move with the stick. Press a shot as the shuttle arrives, or hold it early. Drag the shot button to aim.', opt: [
@@ -13,16 +14,27 @@ export const GAMES = [
     { k: 'n', n: 'Team size', v: [['2v2', 2], ['3v3', 3], ['4v4', 4], ['6v6', 6]], d: 1 }, { k: 'to', n: 'Points', v: [['7', 7], ['15', 15], ['25', 25]], d: 0 }, LV] },
   { id: 'bowl', a: 'Kancil', b: 'Bowl', tag: 'Ten-pin bowling, 1–12 players', go: 'Start game', max: 12, file: './bowling.js', cls: 'Bowling', same: 'Pass the phone after every turn.', how: 'Set STAND, AIM and SPIN. Hold BOWL and let go while the ring is in the green.', opt: [
     { k: 'fr', n: 'Frames', v: [['3', 3], ['5', 5], ['10', 10]], d: 2 }, { k: 'riv', n: 'Computer rivals', v: [['0', 0], ['1', 1], ['2', 2], ['3', 3]], d: 1, solo: 1 }, LV] },
+  { id: 'kart', a: 'Kancil', b: 'Kart', tag: 'Kart race with items, 1–12 players', go: 'Start race', max: 12, file: './kart.js', cls: 'Kart', min: 8, ride: 1, turns: 'time', same: 'Take turns in the same race. The fastest time wins.', how: 'You race on your own ride. Hold DRIFT in corners for a boost. Drive through the boxes, then press ITEM.', opt: [
+    { k: 'track', n: 'Circuit', v: [['Kampung', 0], ['Gula-gula', 1], ['Angkasa', 2]], d: 0 }, { k: 'laps', n: 'Laps', v: [['2', 2], ['3', 3], ['5', 5]], d: 1 }, LV] },
+  { id: 'drop', a: 'Kancil', b: 'Drop', tag: 'Last one standing, 1–12 players', go: 'Start game', max: 12, file: './party.js', cls: 'Party', min: 8, duo: 4, split: 1, same: 'Two players on one phone, both on the same floor. Hold it upright and sit face to face, or sideways and sit side by side.', how: 'Move with the stick and JUMP. Falling Floor: every tile you touch drops. Spinning Bar: jump over it.', opt: [
+    { k: 'kind', n: 'Arena', v: [['Falling Floor', 0], ['Spinning Bar', 1], ['Mix', 2]], d: 0 }, { k: 'rounds', n: 'Rounds', v: [['1', 1], ['3', 3], ['5', 5]], d: 1 }, LV] },
+  { id: 'climb', a: 'Kancil', b: 'Climb', tag: 'Tower climb, 1–12 players', go: 'Start climb', max: 12, file: './climb.js', cls: 'Climb', min: 5, turns: 'high', same: 'Take turns on the same tower. The highest climb wins.', how: 'Go left and right round the tower and jump up. Hold JUMP to go higher. Orange steps break, pink ones throw you up. Stay above the lava.', opt: [LV] },
+  { id: 'party', a: 'Kancil', b: 'Party', tag: 'Nine mini games, 1–12 players', go: 'Start party', max: 12, file: './party.js', cls: 'Party', min: 8, duo: 4, split: 1, same: 'Two players on one phone. Hold it upright and sit face to face, or sideways and sit side by side.', how: 'Short surprise rounds with points added up. The rules show before each round.', opt: [
+    { k: 'rounds', n: 'Rounds', v: [['3', 3], ['5', 5], ['9', 9]], d: 1 }, LV] },
+  { id: 'board', a: 'Kancil', b: 'Board', tag: 'Ludo, Snakes and Ladders, Congkak', go: 'Start game', max: 6, caps: [4, 6, 2], fill: [4, 4, 2], file: './table.js', cls: 'Table', same: 'Pass the phone round, everyone plays on the same board.', how: 'Ludo: roll a 6 to leave home, land on others to send them back. Congkak: tap one of your houses, end in your store to go again.', opt: [
+    { k: 'kind', n: 'Board', v: [['Ludo', 0], ['Snakes', 1], ['Congkak', 2]], d: 0 }, { k: 'size', n: 'Length', v: [['Quick', 0], ['Classic', 1]], d: 0 }, LV] },
 ];
+export const cap = (g, a) => GAMES[g].caps ? GAMES[g].caps[values(g, a).kind] : GAMES[g].max;
 export const defaults = g => (GAMES[g].opt || []).map(o => o.d);
 export const okOpts = (g, a) => (GAMES[g].opt || []).map((o, i) => Array.isArray(a) && Number.isInteger(a[i]) && o.v[a[i]] ? a[i] : o.d);
 export const values = (g, a) => { const r = {}; (GAMES[g].opt || []).forEach((o, i) => r[o.k] = o.v[a[i]][1]); return r; };
 export const brief = (g, a, solo) => (GAMES[g].opt || []).map((o, i) => o.own || (o.solo && !solo) ? '' : /^\d+$/.test(o.v[a[i]][0]) ? o.v[a[i]][0] + ' ' + o.n.toLowerCase() : o.v[a[i]][0]).filter(Boolean).join(', ');
 const rng = s => { s >>>= 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 // people: [{ id, name, skin, ride, team, local }]
-export function build(g, a, seed, people, solo) {
-  const M = GAMES[g], o = values(g, a), R = rng(seed), used = new Set(people.map(p => p.skin)); const bot = team => { let s; do s = Math.floor(R() * SKINS.length); while (used.has(s)); used.add(s); return { team, name: SKINS[s].name.slice(0, 12), skin: s, human: false, ride: 0 }; }; let P = people.slice(0, M.max).map(p => ({ ...p, human: true, team: p.team ? 1 : 0 }));
+export function build(g, a, seed, people, mode) {
+  const solo = mode === 'solo';
+  const M = GAMES[g], o = values(g, a), R = rng(seed), used = new Set(people.map(p => p.skin)); const bot = team => { let s; do s = Math.floor(R() * SKINS.length); while (used.has(s)); used.add(s); return { team, name: SKINS[s].name.slice(0, 12), skin: s, human: false, ride: M.ride ? Math.floor(R() * RIDES.length) : 0 }; }; let P = people.slice(0, cap(g, a)).map(p => ({ ...p, human: true, team: p.team ? 1 : 0 }));
   if (M.teams) { let per = o.n; const top = M.id === 'smash' ? 2 : 6; per = Math.min(top, Math.max(per, Math.ceil(P.length / 2))); const c = [0, 0]; for (const p of P) { if (c[p.team] >= per) p.team = 1 - p.team; c[p.team]++; } if (P.length > 1 && (!c[0] || !c[1])) { const t = c[0] ? 0 : 1, half = P.length >> 1; P.slice(-half).forEach(p => p.team = 1 - t); c[t] -= half; c[1 - t] = half; } for (const t of [0, 1]) while (c[t] < per) { P.push(bot(t)); c[t]++; } P = [...P.filter(p => !p.team), ...P.filter(p => p.team)]; }
-  else { P.forEach(p => p.team = 0); const n = M.id === 'race' ? M.min : solo ? 1 + o.riv : 0; while (P.length < n) P.push(bot(0)); }
+  else { P.forEach(p => p.team = 0); const one = P.length < 2, n = M.fill ? (one ? M.fill[o.kind] : 0) : M.turns === 'high' && mode === 'turns' ? 1 : M.duo && mode === 'turns' ? M.duo : M.min || (solo ? 1 + o.riv : 0); while (P.length < n) P.push(bot(0)); }
   return { players: P, opts: o };
 }
