@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Kancil Dash</title>
-<meta name="description" content="106 characters, 47 rides and six worlds. Play offline or race friends online.">
+<meta name="description" content="106 characters, 47 rides and 13 worlds. Play offline or race friends online.">
 <meta property="og:title" content="Kancil Dash">
 <meta property="og:description" content="Race me! Free in the browser on Android and iPhone.">
 <meta name="theme-color" content="#1d5c63">
@@ -106,6 +106,9 @@ input:focus{outline:0;border-color:var(--teal)}
 .watching #vh{bottom:calc(env(safe-area-inset-bottom) + 104px)}
 .talk{box-shadow:0 0 0 3px #38d18a}.mi{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 @media (orientation:landscape) and (min-width:620px){#pick{align-items:flex-start;justify-content:center;padding:14px}.sheet{width:56%;height:100%;border-radius:26px}#stage{display:none}}
+.lb li{padding:7px 11px;gap:9px}.lb li.me{background:#cfeee0}.lb div{flex:1;min-width:0}.lb div span{display:block;line-height:1.2}.lb small{display:block;font-size:12px;color:#80503f;line-height:1.25}.lb em{font-size:16px}.rk{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;font-size:14px;flex:none}.r0{background:#ffc52e}.r1{background:#cfd6df}.r2{background:#e0a36a}.rm{min-height:36px;padding:0 10px;border-radius:11px;background:#a81f1a;color:#fff;font-size:13px;flex:none}
+.champ{display:flex;align-items:center;gap:13px;background:var(--teal);color:var(--cream);border-radius:20px;padding:11px 15px}.champ .av{width:74px;height:74px}.champ svg{width:30px;height:24px;display:block;margin-bottom:1px}.champ .d{font-size:23px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.champ>div{min-width:0;flex:1}.champ .big{font-size:29px;color:var(--sun)}.champ small{font-size:13px}
+.lnk{background:none;font-size:14px;color:#80503f;text-decoration:underline;min-height:36px}#board .card{gap:11px}#bdL{overflow-y:auto;min-height:96px;touch-action:pan-y;overscroll-behavior:contain}
 .sw{display:flex;gap:4px;background:#f0dcb2;border-radius:15px;padding:4px}.sw button{min-height:38px;padding:0 13px;border-radius:12px;background:none;font-size:18px;font-weight:400}.sw button[aria-pressed=true]{background:#fff}
 </style>
 </head>
@@ -138,6 +141,7 @@ input:focus{outline:0;border-color:var(--teal)}
     <button class="ico" id="skR" aria-label="Next look"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
   <div class="stack" style="margin-top:14px"><button class="btn go" id="play">Loading…</button>
     <div class="pair"><button class="btn" id="online">Race online</button><button class="btn" id="turns">Same phone</button></div>
+    <button class="btn" id="lead" style="min-height:48px;font-size:19px"><svg viewBox="0 0 24 24" width="22" height="22" style="vertical-align:-4px;margin-right:7px" fill="#ffc52e" stroke="#3a1a14" stroke-width="1.8" stroke-linejoin="round"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3c0 4 1.500 6 4.500 6M17 5h4c0 4-1.500 6-4.500 6M10 14h4l.6 4H9.400zM7.500 18h9v3h-9z"/></svg>Leaderboard</button>
     <button class="btn" id="install" style="min-height:44px;font-size:17px" hidden>Add to Home Screen</button><p id="note"></p></div>
 </div>
 
@@ -169,7 +173,14 @@ input:focus{outline:0;border-color:var(--teal)}
 
 <div class="screen scrim" id="over" hidden><div class="card">
   <h2 class="d" id="oT"></h2><div class="stat d" id="oS"></div><p id="oI"></p><ul class="list" id="oL"></ul>
-  <button class="btn" id="revive"></button><button class="btn go" id="again">Back to room</button><button class="btn" id="home">Menu</button></div></div>
+  <button class="btn" id="revive"></button><button class="btn go" id="again">Back to room</button><button class="btn" id="oB">Leaderboard</button><button class="btn" id="home">Menu</button></div></div>
+
+<div class="screen scrim" id="board" hidden><div class="card">
+  <div class="sh"><h2 class="d">Leaderboard</h2><button class="ico" id="bdX" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="pair" style="gap:8px"><button class="vbtn" id="bd_friends" aria-pressed="true">Online friends</button><button class="vbtn" id="bd_local" aria-pressed="false">This phone</button></div>
+  <div class="join" id="bdN" hidden><label>Your name<input id="bdI" maxlength="12" autocomplete="off" placeholder="Name"></label><button class="btn" id="bdS">Save</button></div>
+  <div class="champ" id="bdT" hidden><i class="av" id="bdTi"></i><div><svg viewBox="0 0 30 24" fill="#ffcf3a" stroke="#3a1a14" stroke-width="1.6" stroke-linejoin="round"><path d="M3 21V7l7 6 5-10 5 10 7-6v14z"/></svg><div class="d" id="bdTn"></div><div class="d big" id="bdTd"></div><small id="bdTl"></small></div></div>
+  <ol class="list lb" id="bdL"></ol><p class="sub" id="bdM" style="text-align:center"></p><button class="lnk" id="bdE">Edit list</button></div></div>
 
 <script>addEventListener('error',bad);addEventListener('unhandledrejection',bad);function bad(){if(!document.body.classList.contains('loading'))return;document.getElementById('play').textContent="Can't start";document.getElementById('note').textContent='This browser has 3D graphics turned off or is too old. Update it, or open this link in Chrome or Safari.'}</script>
 <script type="module" src="main.js" onerror="bad()"></script>

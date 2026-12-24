@@ -1,5 +1,5 @@
 // Tiny MQTT-over-WebSocket client + room logic. No library, no account needed.
-const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+export const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const enc = new TextEncoder(), dec = new TextDecoder();
 export const MAX_PLAYERS = 6;
@@ -11,7 +11,7 @@ function packet(type, body) {
 }
 const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
 
-class Mqtt {
+export class Mqtt {
   constructor(url) { this.url = url; this.buf = new Uint8Array(0); }
   open(topic, onMsg, onClose) {
     return new Promise((ok, fail) => {
@@ -33,7 +33,7 @@ class Mqtt {
           if (this.buf.length < i + len) return;
           const type = this.buf[0] >> 4, body = this.buf.slice(i, i + len);
           this.buf = this.buf.slice(i + len);
-          if (type === 2) { if (body[1]) return bad(); ws.send(packet(0x82, [0, 1, ...str(topic), 0])); }
+          if (type === 2) { if (body[1]) return bad(); ws.send(packet(0x82, [0, 1, ...[].concat(topic).flatMap(t => [...str(t), 0])])); }
           else if (type === 9) {
             if (done) continue;
             done = true; clearTimeout(t);
@@ -47,17 +47,18 @@ class Mqtt {
       };
     });
   }
-  send(topic, text) { if (this.ws && this.ws.readyState === 1) this.ws.send(packet(0x30, [...str(topic), ...enc.encode(text)])); }
+  send(topic, text, stay) { if (this.ws && this.ws.readyState === 1) this.ws.send(packet(stay ? 0x31 : 0x30, [...str(topic), ...enc.encode(text)])); }
   close() { this.closed = true; clearInterval(this.ping); try { this.ws && this.ws.close(); } catch (e) {} }
 }
 
-const num = (v, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo; };
+export const num = (v, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo; };
 export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12) || 'Player';
+export const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12) || 'Player';
 
 // Everyone in a room listens to every other player directly; the host only decides when a race starts.
 export class Room {
-  constructor({ name, skin, ride, brokers, onChange, onStart, onLost }) {
+  constructor({ name, skin, ride, brokers, board, onChange, onStart, onLost }) {
+    this.board = board;
     this.brokers = brokers || BROKERS;
     this.id = Math.random().toString(36).slice(2, 10);
     this.me = { id: this.id, name: cleanName(name), skin, k: ride | 0, me: true, host: false, d: 0, lane: 0, y: 0, dead: true, racing: 0 };
@@ -103,6 +104,7 @@ export class Room {
   send(o) { if (this.m) this.m.send(this.base + this.id, JSON.stringify(o)); }
   hello(ask) {
     const p = this.me, o = { t: 'hi', n: p.name, s: p.skin, k: p.k | 0, h: p.host ? 1 : 0, r: p.racing, d: +p.d.toFixed(1), x: p.dead ? 1 : 0, v: p.v || '', m: p.m ? 1 : 0, b: p.b || 0 };
+    if (this.board) { o.i = this.board.id; o.B = this.board.me.d; o.P = this.board.me.p; o.W = this.board.me.w; }
     if (ask) o.q = 1;
     if (p.host && this.seed) { o.R = this.round; o.S = this.seed; o.A = Date.now() - this.startedAt; }
     this.send(o);
@@ -122,6 +124,7 @@ export class Room {
     p.seen = Date.now();
     if (o.t === 'hi') {
       p.name = cleanName(o.n); p.skin = num(o.s, 0, 9999) | 0; p.k = num(o.k, 0, 9999) | 0; p.host = !!o.h;
+      if (this.board && o.i) { p.pid = String(o.i); this.board.meet(p.pid, { n: p.name, s: p.skin, d: o.B, p: o.P, w: o.W }, true); }
       p.racing = num(o.r, 0, 1e6);
       p.v = String(o.v || '').replace(/[^a-z0-9]/g, '').slice(0, 8); p.m = !!o.m; p.b = num(o.b, 0, 2) | 0;
       if (o.x && p.racing === this.round) { p.dead = true; p.d = num(o.d, 0, 1e6); }

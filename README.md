@@ -1,6 +1,6 @@
 # Kancil Dash
 
-An original 3-lane runner with 106 characters, 47 rides and six worlds. Plays in the browser on Android, iPhone and desktop.
+An original 3-lane runner with 106 characters, 47 rides and 13 worlds. Plays in the browser on Android, iPhone and desktop.
 
 - **Solo / Same phone:** work offline after the first visit.
 - **Race online:** up to 6 phones share a room code, and anyone who is out can watch the rest. Positions are relayed through free public MQTT servers, so use a nickname rather than your full name.

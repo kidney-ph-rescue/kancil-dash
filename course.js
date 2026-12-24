@@ -3,11 +3,11 @@ export const LANE = 2.3, ROOF = 2.4, RAMP = 4.5, VIEW = 125, ZONE = 420;
 export function rng(a) {
   return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
-// the third of every six levels is the sea: [first, last] metre of water in zone n
-export const WORLDS = 6, SEAZ = 2, shoreOf = n => [n * ZONE + 8, (n + 1) * ZONE - 8];
+// 13 worlds, one per level, then round again. Two are the sea: [first, last] metre of water in zone n
+export const WORLDS = 13, isSea = n => n % WORLDS === 2 || n % WORLDS === 8, shoreOf = n => [n * ZONE + 8, (n + 1) * ZONE - 8];
 // 0 on land, 1 when swimming, in between on the slope
-export const sea = d => { const n = Math.floor(d / ZONE); if (d < 0 || n % WORLDS !== SEAZ) return 0; const [a, b] = shoreOf(n); return Math.max(0, Math.min(1, Math.min(d - a, b - d) / 5)); };
-const nearShore = (a, b) => { for (let n = Math.floor(a / ZONE); n <= Math.floor(b / ZONE); n++) if (n % WORLDS === SEAZ) for (const [e, i, o] of [[shoreOf(n)[0], 14, 8], [shoreOf(n)[1], 8, 14]]) if (b > e - o && a < e + i) return true; return false; };
+export const sea = d => { const n = Math.floor(d / ZONE); if (d < 0 || !isSea(n)) return 0; const [a, b] = shoreOf(n); return Math.max(0, Math.min(1, Math.min(d - a, b - d) / 5)); };
+const nearShore = (a, b) => { for (let n = Math.floor(a / ZONE); n <= Math.floor(b / ZONE); n++) if (isSea(n)) for (const [e, i, o] of [[shoreOf(n)[0], 14, 8], [shoreOf(n)[1], 8, 14]]) if (b > e - o && a < e + i) return true; return false; };
 export const INSANE = 29 * ZONE; // level 30: more lorries, longer buses, tighter gaps, more speed
 // starts brisk, climbs fast, and never quite stops climbing
 export const speedAt = d => 15 + 19 * (1 - Math.exp(-d / 1100)) + Math.min(6, d / 1500) + Math.max(0, Math.min(6, (d - INSANE) / 1200));
