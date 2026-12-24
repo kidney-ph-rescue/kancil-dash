@@ -1,7 +1,7 @@
 import { Run, isSea, ZONE } from './course.js';
 import { World, SKINS, RIDES, ZNAME } from './world.js';
 import { Room, cleanCode } from './net.js';
-import { wake, sfx, music as song, setSound, setTempo, setDuck, motor } from './audio.js';
+import { wake, sfx, music as song, setSound, setTempo, setDuck, setVol, motor } from './audio.js';
 import { Voice } from './voice.js';
 import { Board, BOWL, HIGH } from './board.js';
 import { GAMES, okOpts, values, brief, build, cap } from './arcade.js';
@@ -62,7 +62,8 @@ async function scenery() {
   if (bkG === game && (world.bk || !game || document.body.classList.contains('wait'))) return; dropBack(); bkG = game; if (!game) return; const my = bkT; document.body.classList.add('wait');
   try { const b = await (await import('./backdrop.js')).make(GAMES[game].id); if (my !== bkT) return b.dispose(); world.bk = b; } catch (e) { if (my !== bkT) return; bkG = 0; } setTimeout(() => my === bkT && document.body.classList.remove('wait'), 60);
 }
-function pickGame(i) { const was = game; game = i; if (was !== i) { music(state === 'menu', true); if (state === 'menu') scenery(); } const g = GAMES[i]; $('gT').replaceChildren(g.a, Object.assign(document.createElement('b'), { textContent: g.b })); document.title = 'Kancil ' + g.b; }
+const DASHVOL = .62; // Kancil Dash plays softer than the other games
+function pickGame(i) { const was = game; game = i; setVol(i ? 1 : DASHVOL); if (was !== i) { music(state === 'menu', true); if (state === 'menu') scenery(); } const g = GAMES[i]; $('gT').replaceChildren(g.a, Object.assign(document.createElement('b'), { textContent: g.b })); document.title = 'Kancil ' + g.b; }
 $('cards').replaceChildren(...GAMES.map((g, i) => { const b = document.createElement('button'), p = art(document.createElement('i'), i), s = document.createElement('span'), n = document.createElement('b'); b.className = 'gc'; b.dataset.g = i; n.textContent = g.a + ' ' + g.b; s.append(n, g.tag); b.append(p, s); b.onclick = () => { sfx('tap'); pickGame(i); home(); }; return b; })); $('toHub').onclick = () => { sfx('tap'); hub(); };
 function menu() {
   $('bank').textContent = save.bank; $('best').parentNode.firstChild.textContent = [0, 1, 4, 7].includes(game) ? 'Best ' : ''; $('best').textContent = !game ? (board.me.d ? m2(board.me.d) : '0 m') : game === 1 ? (() => { const l = board.me.g.slice(0, 3).filter(v => v); return l.length ? lapT(Math.min(...l)) : '–'; })() : game === 4 ? board.me.g[BOWL] || '–' : game === 7 ? board.me.g[HIGH] + ' m' : ptsT(board.me.g[PTS[game]]); $('sndx').setAttribute('d', save.sound ? 'M17 9a4 4 0 0 1 0 6' : 'M17 9l5 6M22 9l-5 6');

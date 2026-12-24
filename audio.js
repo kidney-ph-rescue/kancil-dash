@@ -1,10 +1,12 @@
 // Original soundtrack and effects, all synthesised live, so there is nothing to download.
 let C, out, mus, duckG, on = true, timer, next = 0, step = 0, tempo = 1, calm = false, duck = 1;
+let post, vol = .62; // overall loudness, after the limiter so the change is really heard
+export function setVol(v) { vol = v; if (post) post.gain.setTargetAtTime(v, C.currentTime, .05); }
 export function setTempo(v) { tempo = v; }
 export function setSound(v) { on = v; if (!v) motor(0); if (out) out.gain.value = v ? .8 : 0; }
 export function setDuck(v) { if (v === duck) return; duck = v; if (duckG) duckG.gain.setTargetAtTime(v, C.currentTime, .15); }
 export function rig(ctx) { // also used by the test that renders the song to a file
-  C = ctx; const lim = C.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; lim.attack.value = .004; lim.release.value = .16; lim.connect(C.destination);
+  C = ctx; const lim = C.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; lim.attack.value = .004; lim.release.value = .16; post = C.createGain(); post.gain.value = vol; lim.connect(post).connect(C.destination);
   out = C.createGain(); out.gain.value = on ? .8 : 0; out.connect(lim); duckG = C.createGain(); duckG.gain.value = duck; duckG.connect(out); mus = C.createGain(); mus.gain.value = .74; mus.connect(duckG); nb = null; return C;
 }
 export function wake() { let first = false; if (!C) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return false; rig(new A({ latencyHint: 'interactive' })); first = true; } if (C.state !== 'running') C.resume(); return first; }
