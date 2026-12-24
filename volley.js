@@ -3,7 +3,7 @@ import { T, Kit, box, rbox, cyl, ball, cone, ring, stage, plain, flat, tex, floo
 import { Rally, ICON } from './rally.js';
 import { palm } from './props.js';
 const PI = Math.PI, NET = 2.35, rnd = (a, b) => a + Math.random() * (b - a);
-const HALF = n => n > 4 ? [4.6, 8.6] : n > 2 ? [4.3, 7.8] : [4, 7.4];
+const HALF = n => n > 4 ? [4.6, 8.6] : n > 2 ? [4.3, 7.8] : n > 1 ? [4, 7.4] : [3.3, 6.4];
 function arena(G) {
   const s = stage({ sky: ['#2f9be8', '#8fd3f7', '#e4f7ff'], fog: ['#d6f1fb', 48, 130], hemi: '#ffffff', under: '#e8cf9a', hi: 2.1, sun: '#fff2d0', si: 2.7, at: [-9, 20, 8], area: 15, rim: '#fff6dc' }), n = Math.max(...G.per0), [W, L] = HALF(n); G.W = W; G.L = L;
   const sand = tex(512, 512, (g, w, h) => { g.fillStyle = '#ecd6a4'; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { const x = Math.random() * w, y = Math.random() * h, r = 6 + Math.random() * 26; for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { const q = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); q.addColorStop(0, i % 2 ? 'rgba(255,246,214,.5)' : 'rgba(170,128,70,.2)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2); } } for (let i = 0; i < 2600; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.28)' : 'rgba(120,84,40,.2)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }, 9, 9);

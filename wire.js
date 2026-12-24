@@ -1,9 +1,9 @@
 // Small helper for online games where every phone moves its own player: who looks after whom, and events that survive lost messages.
-// The first active person also moves the computer players, so everybody sees them in the same place.
+// Friends who drop out are not replaced: the first active person only reports that they are out.
 export class Wire {
   constructor(net, pl, onEvent, onRow) { this.net = net; this.pl = pl; this.q = []; this.seq = 0; this.seen = new Set(); this.ev = onEvent; this.row = onRow; this.w = 0; if (net) net.on = (id, m) => this.recv(id, m); }
   up(p) { return !!p.human && (!this.net || p.id === this.net.id || this.net.alive(p.id)); }
-  bot(p) { return !this.up(p); }
+  bot(p) { return !p.human || !!p.auto; }
   captain() { const h = this.pl.find(p => this.up(p)); return h && h.id; }
   mine(p) { return !this.net || (this.up(p) ? p.id === this.net.id : this.captain() === this.net.id); }
   lead() { return !this.net || this.captain() === this.net.id; }

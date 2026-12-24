@@ -15,7 +15,7 @@ function arena(G) {
   const st = new Kit(), sp = []; for (let r = 0; r < 7; r++) { const y = .8 + r * .72, a = 9.2 + r * 1.05, b = 13 + r * 1.05; for (const q of [-1, 1]) { st.add(box(1.05, .72, 2 * b + 1), r % 2 ? '#262c42' : '#20263a', q * a, y - .36, 0); st.add(box(2 * a + 1, .72, 1.05), r % 2 ? '#262c42' : '#20263a', 0, y - .36, q * b); } for (const q of [-1, 1]) { for (let z = -b + 1; z < b - .5; z += .95) if (Math.random() < .86) sp.push([q * a, y, z + rnd(-.1, .1), q * PI / 2]); for (let x = -a + 1.2; x < a - 1; x += .95) if (Math.random() < .86 && !(r < 3 && Math.abs(x) < 5)) sp.push([x, y, q * b, q > 0 ? 0 : PI]); } } s.add(st.mesh()); G.crowd = new Crowd(s, sp);
   const lt = new Kit(); for (let i = -2; i <= 2; i++) for (const x of [-4.2, 4.2]) { lt.add(rbox(1.9, .1, .5, .04), '#ffffff', x, 10.5, i * 4, { glow: 1 }); lt.halo('#cfe0ff', x, 10.3, i * 4, 2.2, 0, .35); } s.add(lt.mesh()); return s;
 }
-const HX = G => G.per[0] > 1 ? 3.05 : 2.59;
+const HX = G => Math.max(...G.per) > 1 ? 3.05 : 2.59;
 export const BAD = {
   id: 'bad', title: 'Badminton', cap: 4, speed: 5, jump: .95, back: .3, near: 1.05, br: .045, sh: 1.05, L, follow: .55, land: 'tick2', racket: ['#ff4a4a', '#3f8fff'], col: ['#ff8a4a', '#5fc8ff'], W: HX, arena,
   act: { serve: 'serve', smash: 'smash', clear: 'over', lift: 'under', drive: 'over', drop: 'over', net: 'under', lob: 'under' },
@@ -33,7 +33,7 @@ export const BAD = {
   hint: (G, p, g) => g.k, wind: (k, y) => k === 'smash' ? 'smash' : k === 'drop' ? y > 1.5 ? 'over' : 'under' : y > 1.5 ? 'over' : 'under',
   reach(G, p, k, d, b, f, age) { if (!f || b[2] * p.side < .05 || d > 1.5 || b[1] < .12) return 0; if (k === 'smash') { if (b[1] > 3.25) return 0; if (b[1] > 2.05) { if (b[1] > 2.55 && p.jt > .8) p.jt = .3; return 'smash'; } } if (b[1] > 2.62) return 0; return k; },
   shot(G, p, k, ax, ay, q, b) {
-    const s = p.side, to = -s, two = G.per[0] > 1, W = HX(G), y0 = b[1], dp = -ay; let x = ax * s * (W - .45), z, D, H, kd = 1.1, kind = k, er = (1 - q) * .55; ax = clamp(ax, -1, 1);
+    const s = p.side, to = -s, two = Math.max(...G.per) > 1, W = HX(G), y0 = b[1], dp = -ay; let x = ax * s * (W - .45), z, D, H, kd = 1.1, kind = k, er = (1 - q) * .55; ax = clamp(ax, -1, 1);
     if (k.startsWith('serve')) { const e = G.sc[p.team] % 2 === 0 ? 1 : -1, sh = k.endsWith('drop'); x = to * e * (1.35 + clamp(ax * s * to * e, -1, 1) * .85); z = sh ? 2.45 + dp * .3 : (two ? 5.35 : 5.9) + dp * .35; D = sh ? 1.05 : 1.75; H = sh ? 1.85 : 5; kind = 'serve'; kd = .6; }
     else { if (k === 'smash' && y0 > 2) { z = 4.1 + dp * 1.5; D = .74 - q * .14; H = y0 + .005; kd = .75; } else if (k === 'drop') { z = 1.55 + dp * .5; D = 1.12; H = Math.max(y0 + .12, y0 > 1.7 ? 0 : 2.05); kd = .9; kind = 'drop'; } else if (k === 'lob') { z = 5.75 + dp * .5; D = 1.75; H = Math.max(5.6, y0 + 2.2); kd = .8; kind = y0 > 1.6 ? 'clear' : 'lob'; } else { const hi = y0 > 1.6; z = 5.0 + dp * 1.1; D = hi ? 1.18 : 1.35; H = hi ? Math.max(y0 + 1.15, 3.2) : 3.7; kind = hi ? 'clear' : 'lift'; } }
     x += rnd(-er, er); z += rnd(-er, er) * 1.3; D *= G.slow; let f = G.fly(b, [x, z * to], D, H, kd), n = G.overNet(f), i = 0; if (kind === 'smash') { while (n && n.y < NET + .06 && i++ < 14) { z = Math.min(6.6, z + .3); H += .06; f = G.fly(b, [x, z * to], D, H, kd); n = G.overNet(f); } if (n && n.y < NET + .02) { kind = 'clear'; H = y0 + 1; } } while (n && n.y < NET + .14 && kind !== 'smash' && i++ < 40) { H += .18; f = G.fly(b, [x, z * to], D, H, kd); n = G.overNet(f); }

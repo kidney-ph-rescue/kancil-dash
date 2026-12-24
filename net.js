@@ -116,13 +116,13 @@ export class Room {
     let o; try { o = JSON.parse(text); } catch (e) { return; }
     if (!o || typeof o !== 'object' || !this.fresh(id, o)) return;
     let p = this.players.get(id);
-    if (o.t === 'bye') { if (p) { this.players.delete(id); this.elect(); this.cb.onChange(); } return; }
+    if (o.t === 'bye') { this.byes.add(id); if (p) { this.players.delete(id); this.elect(); this.cb.onChange(); } return; }
     if (!p) {
       if (o.t !== 'hi' || this.players.size > MAX_PLAYERS) return;
       p = { id, d: 0, lane: 0, y: 0, dead: true, racing: 0, name: 'Player', skin: 0, team: this.players.size % 2 };
       this.players.set(id, p);
     }
-    p.seen = Date.now();
+    p.seen = Date.now(); this.byes.delete(id);
     if (o.t === 'hi') {
       p.name = cleanName(o.n); p.skin = num(o.s, 0, 9999) | 0; p.k = num(o.k, 0, 9999) | 0; p.host = !!o.h;
       if (this.board && o.i) { p.pid = String(o.i); this.board.meet(p.pid, { n: p.name, s: p.skin, d: o.B, p: o.P, w: o.W, g: o.g }, true); }
@@ -155,12 +155,14 @@ export class Room {
   busy(b) { if (this.me.b === b) return; this.me.b = b; this.hello(); } // 1 = choosing a character, 2 = reading the results, 3 = playing
   dress(skin, ride) { this.me.skin = skin; this.me.k = ride | 0; this.hello(); }
   play(m) { this.send({ t: 'g', r: this.round, m }); }
+  byes = new Set(); // people who pressed leave, so nobody waits for them
+  order() { return [...this.players.values()].sort((a, b) => a.id < b.id ? -1 : 1); } // the same order on every phone
   here(id) { const p = this.players.get(id); return !!p && (p.me || Date.now() - p.seen < 4200); }
   pick(game, opts) { this.game = game; this.opts = opts; this.hello(); this.cb.onChange(); }
   side(t) { this.me.team = t; this.hello(); this.cb.onChange(); }
   alive() { return this.racers().filter(p => !p.me && !p.dead); }
   start() {
-    if (!this.me.host) return; const L = this.game ? [...this.players.values()].map(p => [p.id, p.team ? 1 : 0, p.car || this.game === 5 ? p.k | 0 : 0]) : null; if (L && this.cap && L.length > this.cap) L.push(...L.splice(0, (this.round * (L.length - this.cap)) % L.length)); // more people than seats: take turns sitting out
+    if (!this.me.host) return; const L = this.game ? this.order().map(p => [p.id, p.team ? 1 : 0, p.car || this.game === 5 ? p.k | 0 : 0]) : null; if (L && this.cap && L.length > this.cap) L.push(...L.splice(0, (this.round * (L.length - this.cap)) % L.length)); // more people than seats: take turns sitting out
     this.round++; this.startedAt = Date.now();
     const seed = 1 + Math.floor(Math.random() * 4e9);
     const o = { t: 'go', R: this.round, S: seed, G: this.game, O: this.opts, ...(L ? { L } : {}) }; this.send(o);
