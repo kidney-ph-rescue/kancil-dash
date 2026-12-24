@@ -1,8 +1,19 @@
-# Kancil Dash
+# Kancil Arcade
 
-An original 3-lane runner with 106 characters, 47 rides and 13 worlds. Plays in the browser on Android, iPhone and desktop.
+Five original 3D browser games in one link, for Android and iPhone. No accounts, no build step.
 
-- **Solo / Same phone:** work offline after the first visit.
-- **Race online:** up to 6 phones share a room code, and anyone who is out can watch the rest. Positions are relayed through free public MQTT servers, so use a nickname rather than your full name.
+| Game | What it is | Players |
+| --- | --- | --- |
+| Kancil Dash | Endless runner with 13 worlds | 1-12 |
+| Kancil GP | Formula racing on 3 circuits | 1-12 |
+| Kancil Smash | Badminton, singles or doubles | 1-4 |
+| Kancil Volley | Beach volleyball, 2v2 to 6v6 | 1-12 |
+| Kancil Bowl | Ten-pin bowling with real pin physics | 1-12 |
 
-Plain HTML and JavaScript, no build step. Voice chat goes directly between players in the same room (set up by the free PeerJS service) and is off until you turn it on. Uses [PeerJS](https://peerjs.com) (MIT), [three.js](https://threejs.org) (MIT) and the Bagel Fat One font (OFL).
+Play solo, on the same phone, or online with a room code. One room works for every game: the host picks what to play next. 106 characters and 47 rides are shared by all games. After the first visit everything works offline, except online rooms.
+
+Play: https://kidney-ph-rescue.github.io/kancil-dash/
+
+Online rooms and the friends leaderboard use free public message servers, so use a nickname. Characters, circuits, sponsors, music and sounds are original.
+
+Libraries: three.js (MIT), PeerJS (MIT), Bagel Fat One font (OFL).

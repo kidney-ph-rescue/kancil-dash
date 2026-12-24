@@ -2,7 +2,7 @@
 export const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const enc = new TextEncoder(), dec = new TextDecoder();
-export const MAX_PLAYERS = 6;
+export const MAX_PLAYERS = 12;
 
 function packet(type, body) {
   const len = []; let n = body.length;
@@ -57,11 +57,12 @@ export const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').
 
 // Everyone in a room listens to every other player directly; the host only decides when a race starts.
 export class Room {
-  constructor({ name, skin, ride, brokers, board, onChange, onStart, onLost }) {
+  constructor({ name, skin, ride, brokers, board, game, opts, car, onChange, onStart, onLost }) {
+    this.game = game | 0; this.opts = opts || []; // what the host has picked: every phone follows it
     this.board = board;
     this.brokers = brokers || BROKERS;
     this.id = Math.random().toString(36).slice(2, 10);
-    this.me = { id: this.id, name: cleanName(name), skin, k: ride | 0, me: true, host: false, d: 0, lane: 0, y: 0, dead: true, racing: 0 };
+    this.me = { id: this.id, name: cleanName(name), skin, k: ride | 0, me: true, host: false, d: 0, lane: 0, y: 0, dead: true, racing: 0, team: 0, car: car ? 1 : 0, seen: 0 };
     this.players = new Map([[this.id, this.me]]);
     this.round = 0; this.cb = { onChange, onStart, onLost };
   }
@@ -87,7 +88,7 @@ export class Room {
     return code;
   }
   async connect(code) {
-    this.code = code; this.base = 'kancildash/v2/' + code + '/';
+    this.code = code; this.base = 'kancildash/v3/' + code + '/';
     const url = this.brokers[ABC.indexOf(code[0]) % this.brokers.length];
     const m = new Mqtt(url);
     await m.open(this.base + '+', (t, x) => this.recv(t, x), () => this.reconnect());
@@ -103,40 +104,42 @@ export class Room {
   }
   send(o) { if (this.m) this.m.send(this.base + this.id, JSON.stringify(o)); }
   hello(ask) {
-    const p = this.me, o = { t: 'hi', n: p.name, s: p.skin, k: p.k | 0, h: p.host ? 1 : 0, r: p.racing, d: +p.d.toFixed(1), x: p.dead ? 1 : 0, v: p.v || '', m: p.m ? 1 : 0, b: p.b || 0 };
-    if (this.board) { o.i = this.board.id; o.B = this.board.me.d; o.P = this.board.me.p; o.W = this.board.me.w; }
+    const p = this.me, o = { t: 'hi', n: p.name, s: p.skin, k: p.k | 0, h: p.host ? 1 : 0, r: p.racing, d: +p.d.toFixed(1), x: p.dead ? 1 : 0, v: p.v || '', m: p.m ? 1 : 0, b: p.b || 0, e: p.team, u: p.car };
+    if (p.host) { o.G = this.game; o.O = this.opts; }
+    if (this.board) { o.i = this.board.id; o.B = this.board.me.d; o.P = this.board.me.p; o.W = this.board.me.w; o.g = this.board.me.g; }
     if (ask) o.q = 1;
-    if (p.host && this.seed) { o.R = this.round; o.S = this.seed; o.A = Date.now() - this.startedAt; }
+    if (p.host && this.seed) { o.R = this.round; o.S = this.seed; o.A = Date.now() - this.startedAt; if (this.list && o.A < 4000) { o.L = this.list; o.G = this.live; o.O = this.lopts; } }
     this.send(o);
   }
   recv(topic, text) {
     const id = topic.slice(this.base.length);
-    if (id === this.id || !/^[a-z0-9]{1,12}$/.test(id) || text.length > 400 || this.left) return;
+    if (id === this.id || !/^[a-z0-9]{1,12}$/.test(id) || text.length > 1400 || this.left) return;
     let o; try { o = JSON.parse(text); } catch (e) { return; }
     if (!o || typeof o !== 'object') return;
     let p = this.players.get(id);
     if (o.t === 'bye') { if (p) { this.players.delete(id); this.elect(); this.cb.onChange(); } return; }
     if (!p) {
       if (o.t !== 'hi' || this.players.size > MAX_PLAYERS) return;
-      p = { id, d: 0, lane: 0, y: 0, dead: true, racing: 0, name: 'Player', skin: 0 };
+      p = { id, d: 0, lane: 0, y: 0, dead: true, racing: 0, name: 'Player', skin: 0, team: this.players.size % 2 };
       this.players.set(id, p);
     }
     p.seen = Date.now();
     if (o.t === 'hi') {
       p.name = cleanName(o.n); p.skin = num(o.s, 0, 9999) | 0; p.k = num(o.k, 0, 9999) | 0; p.host = !!o.h;
-      if (this.board && o.i) { p.pid = String(o.i); this.board.meet(p.pid, { n: p.name, s: p.skin, d: o.B, p: o.P, w: o.W }, true); }
+      if (this.board && o.i) { p.pid = String(o.i); this.board.meet(p.pid, { n: p.name, s: p.skin, d: o.B, p: o.P, w: o.W, g: o.g }, true); }
       p.racing = num(o.r, 0, 1e6);
-      p.v = String(o.v || '').replace(/[^a-z0-9]/g, '').slice(0, 8); p.m = !!o.m; p.b = num(o.b, 0, 2) | 0;
+      p.v = String(o.v || '').replace(/[^a-z0-9]/g, '').slice(0, 8); p.m = !!o.m; p.b = num(o.b, 0, 3) | 0; p.team = o.e ? 1 : 0; p.car = o.u ? 1 : 0; if (p.host && !this.me.host) { this.game = num(o.G, 0, 9) | 0; this.opts = Array.isArray(o.O) ? o.O.slice(0, 8).map(v => num(v, 0, 9) | 0) : []; }
       if (o.x && p.racing === this.round) { p.dead = true; p.d = num(o.d, 0, 1e6); }
       if (o.q) this.hello();
       if (p.host && this.me.host && p.id < this.id) this.me.host = false;
       if (p.host && num(o.R, 0, 1e6) > this.round) {
         this.round = num(o.R, 0, 1e6);
-        if (num(o.A, 0, 1e9) < 3500) this.begin(num(o.S, 1, 4294967295));
+        if (num(o.A, 0, 1e9) < 3500) this.begin(num(o.S, 1, 4294967295), o);
       }
       this.cb.onChange();
     } else if (o.t === 'go' && p.host) {
-      if (num(o.R, 0, 1e6) > this.round) { this.round = num(o.R, 0, 1e6); this.begin(num(o.S, 1, 4294967295)); }
+      if (num(o.R, 0, 1e6) > this.round) { this.round = num(o.R, 0, 1e6); this.begin(num(o.S, 1, 4294967295), o); }
+    } else if (o.t === 'g') { if (o.r === this.round && this.onGame) this.onGame(id, o.m || {});
     } else if (o.t === 'p') {
       const nd = num(o.d, 0, 1e6); if (nd > p.d + .5) p.moved = Date.now(); p.d = nd; p.lane = num(o.l, -1, 1); p.y = num(o.y, 0, 9); p.f = num(o.f, 0, 255) | 0; p.at = performance.now();
       p.racing = num(o.r, 0, 1e6); p.dead = false;
@@ -144,21 +147,25 @@ export class Room {
       p.d = num(o.d, 0, 1e6); p.racing = num(o.r, 0, 1e6); p.dead = true; this.cb.onChange();
     }
   }
-  begin(seed) {
-    this.seed = seed;
-    for (const p of this.players.values()) { p.d = 0; p.dead = false; p.at = 0; p.moved = Date.now(); p.y = 0; p.lane = 0; p.f = 0; }
+  begin(seed, o = {}) {
+    this.seed = seed; this.live = num(o.G, 0, 9) | 0; this.lopts = Array.isArray(o.O) ? o.O.slice(0, 8).map(v => num(v, 0, 9) | 0) : []; this.list = Array.isArray(o.L) ? o.L.slice(0, MAX_PLAYERS).filter(q => Array.isArray(q) && /^[a-z0-9]{1,12}$/.test(q[0])).map(q => [q[0], q[1] ? 1 : 0, num(q[2], 0, 9999) | 0]) : null;
+    for (const p of this.players.values()) { p.d = 0; p.dead = !!this.live; p.at = 0; p.moved = Date.now(); p.y = 0; p.lane = 0; p.f = 0; }
     this.me.racing = this.round; this.inRace = new Set([...this.players.keys()]);
-    this.cb.onStart(seed);
+    this.cb.onStart(seed, this.live, this.lopts, this.list);
   }
-  busy(b) { if (this.me.b === b) return; this.me.b = b; this.hello(); } // 1 = choosing a character, 2 = reading the results
+  busy(b) { if (this.me.b === b) return; this.me.b = b; this.hello(); } // 1 = choosing a character, 2 = reading the results, 3 = playing
   dress(skin, ride) { this.me.skin = skin; this.me.k = ride | 0; this.hello(); }
+  play(m) { this.send({ t: 'g', r: this.round, m }); }
+  here(id) { const p = this.players.get(id); return !!p && (p.me || Date.now() - p.seen < 4200); }
+  pick(game, opts) { this.game = game; this.opts = opts; this.hello(); this.cb.onChange(); }
+  side(t) { this.me.team = t; this.hello(); this.cb.onChange(); }
   alive() { return this.racers().filter(p => !p.me && !p.dead); }
   start() {
-    if (!this.me.host) return;
+    if (!this.me.host) return; const L = this.game ? [...this.players.values()].map(p => [p.id, p.team ? 1 : 0, p.car ? p.k | 0 : 0]) : null; if (L && this.game === 2 && L.length > 4) L.push(...L.splice(0, (this.round * (L.length - 4)) % L.length)); // badminton seats four: take turns sitting out
     this.round++; this.startedAt = Date.now();
     const seed = 1 + Math.floor(Math.random() * 4e9);
-    this.send({ t: 'go', R: this.round, S: seed });
-    this.begin(seed);
+    const o = { t: 'go', R: this.round, S: seed, G: this.game, O: this.opts, ...(L ? { L } : {}) }; this.send(o);
+    this.begin(seed, o); setTimeout(() => this.left || this.hello(), 500);
   }
   pos(s) {
     const m = this.me; m.d = s.d;

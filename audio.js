@@ -1,7 +1,7 @@
 // Original soundtrack and effects, all synthesised live, so there is nothing to download.
 let C, out, mus, duckG, on = true, timer, next = 0, step = 0, tempo = 1, calm = false, duck = 1;
 export function setTempo(v) { tempo = v; }
-export function setSound(v) { on = v; if (out) out.gain.value = v ? .8 : 0; }
+export function setSound(v) { on = v; if (!v) motor(0); if (out) out.gain.value = v ? .8 : 0; }
 export function setDuck(v) { if (v === duck) return; duck = v; if (duckG) duckG.gain.setTargetAtTime(v, C.currentTime, .15); }
 export function rig(ctx) { // also used by the test that renders the song to a file
   C = ctx; const lim = C.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; lim.attack.value = .004; lim.release.value = .16; lim.connect(C.destination);
@@ -42,8 +42,28 @@ export function sfx(n) {
     case 'level': [74, 79, 83, 86, 91].forEach((m, i) => { tone(mtof(m), t + i * .07, .24, 'sawtooth', .07); tone(mtof(m), t + i * .07, .28, 'triangle', .2); }); break;
     case 'tick': tone(523, t, .13, 'square', .1); tone(523, t, .16, 'triangle', .3); break;
     case 'go': tone(1047, t, .4, 'square', .1); tone(1047, t, .42, 'triangle', .3); for (let i = 0; i < 9; i++) tone(2300 + (i % 2) * 190, t + i * .035, .045, 'square', .035); break;
+    case 'tick2': tone(880, t, .07, 'square', .08); break;
+    case 'good': [76, 81].forEach((m, i) => tone(mtof(m), t + i * .07, .2, 'triangle', .26)); break;
+    case 'point': [72, 76, 79].forEach((m, i) => { tone(mtof(m), t + i * .07, .22, 'triangle', .26); tone(mtof(m), t + i * .07, .16, 'square', .05); }); break;
+    case 'miss': tone(300, t, .2, 'triangle', .26, 210); tone(226, t + .17, .3, 'triangle', .26, 140); break;
+    case 'win': [72, 76, 79, 84, 79, 84, 88].forEach((m, i) => { tone(mtof(m), t + i * .1, .3, 'sawtooth', .07); tone(mtof(m), t + i * .1, .34, 'triangle', .22); }); noise(t, 1.9, .2, 1300, .5, 'bandpass', 900); break;
+    case 'shuttle': noise(t, .05, .5, 2600, 1.4); tone(720, t, .06, 'triangle', .3, 380); break;
+    case 'smash': noise(t, .1, .95, 3000, .8); tone(900, t, .11, 'square', .16, 240); tone(180, t, .12, 'sine', .4, 70); break;
+    case 'volley': tone(210, t, .11, 'sine', .55, 120); noise(t, .05, .4, 900, .9); break;
+    case 'spike': tone(260, t, .14, 'sine', .7, 80); noise(t, .1, .85, 1500, .8); break;
+    case 'sand': noise(t, .22, .4, 1300, .6, 'bandpass', 500); break;
+    case 'roll': noise(t, 2.1, .3, 150, .9, 'lowpass', 260); tone(130, t, .09, 'sine', .4, 70); break;
+    case 'pins': for (let i = 0; i < 9; i++) { const d = i * .032 + Math.random() * .03; tone(780 + Math.random() * 900, t + d, .07, 'triangle', .24, 500); noise(t + d, .05, .42, 1900 + Math.random() * 1700, 1.6); } tone(120, t, .2, 'sine', .5, 60); break;
+    case 'pin': tone(900 + Math.random() * 500, t, .06, 'triangle', .2, 560); noise(t, .04, .3, 2500, 1.6); break;
     case 'tap': tone(560, t, .06, 'triangle', .24, 820); break;
   }
+}
+
+/* ---------- racing engine: one steady voice whose pitch follows the revs. 0 = off ---------- */
+let mo; export function motor(r, load = 1, boost) {
+  if (!C || !on || !r) { if (mo) { const m = mo; mo = null; m.g.gain.setTargetAtTime(0, C.currentTime, .06); setTimeout(() => { for (const o of m.o) try { o.stop(); } catch (e) {} m.g.disconnect(); }, 400); } return; }
+  if (!mo) { const g = C.createGain(), f = C.createBiquadFilter(), o = [1, .5, 1.503].map((k, i) => { const v = C.createOscillator(), a = C.createGain(); v.type = i === 1 ? 'square' : 'sawtooth'; a.gain.value = [.5, .34, .2][i]; v.connect(a).connect(f); v.k = k; v.start(); return v; }); f.type = 'lowpass'; f.Q.value = 1.4; g.gain.value = 0; f.connect(g).connect(duckG); mo = { g, f, o }; }
+  const t = C.currentTime, hz = 70 + r * 215 + (boost ? 26 : 0); for (const v of mo.o) v.frequency.setTargetAtTime(hz * v.k, t, .035); mo.f.frequency.setTargetAtTime(500 + r * 1900 * (.45 + load * .55), t, .05); mo.g.gain.setTargetAtTime(.05 + load * .055, t, .06);
 }
 
 /* ---------- the song: a bouncy street-funk tune in four parts ---------- */

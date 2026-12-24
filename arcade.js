@@ -1,0 +1,28 @@
+// The list of games, their settings, and how a match is put together. Every phone in a room runs build() with the same
+// seed, settings and player list, so they all get the same teams and the same computer players.
+import { SKINS } from './models.js';
+const LV = { k: 'lv', n: 'Level', v: [['Easy', 0], ['Medium', 1], ['Hard', 2]], d: 1 };
+export const GAMES = [
+  { id: 'dash', a: 'Kancil', b: 'Dash', tag: 'Endless runner', go: 'Start race', max: 12, same: 'Take turns on the exact same course. Works with no internet.' },
+  { id: 'race', a: 'Kancil', b: 'GP', tag: 'Formula racing, 1–12 players', go: 'Start race', max: 12, file: './race.js', cls: 'Race', min: 8, same: 'Take turns in the same race. The fastest time wins.', how: 'Steer on the left. Hold BOOST on the straights, BRAKE before tight corners. The camera button switches cockpit and outside view.', opt: [
+    { k: 'track', n: 'Circuit', v: [['Sawah', 0], ['Pantai', 1], ['Kota', 2]], d: 0 }, { k: 'laps', n: 'Laps', v: [['2', 2], ['3', 3], ['5', 5]], d: 1 }, LV,
+    { k: 'easy', n: 'Driving', v: [['Easy', 1], ['Pro', 0]], d: 0, own: 1, note: ['Gas is automatic, with help in the corners', 'You do gas, brake and every corner yourself'] }, { k: 'car', n: 'Car', v: [['Formula', 0], ['My ride', 1]], d: 0, own: 1 }] },
+  { id: 'smash', a: 'Kancil', b: 'Smash', tag: 'Badminton, up to 4 players', go: 'Start match', max: 4, teams: 1, split: 1, file: './badminton.js', cls: 'Badminton', same: 'Two players on one phone. Hold it upright and sit face to face, or sideways and sit side by side.', how: 'Move with the stick. Press a shot as the shuttle arrives, or hold it early. Drag the shot button to aim.', opt: [
+    { k: 'n', n: 'Match', v: [['Singles', 1], ['Doubles', 2]], d: 0 }, { k: 'to', n: 'Points', v: [['7', 7], ['11', 11], ['21', 21]], d: 1 }, { k: 'best', n: 'Games', v: [['One game', 1], ['Best of 3', 3]], d: 0 }, LV] },
+  { id: 'volley', a: 'Kancil', b: 'Volley', tag: 'Beach volleyball, up to 12', go: 'Start match', max: 12, teams: 1, split: 1, file: './volley.js', cls: 'Volley', same: 'Two captains on one phone, the rest of each team is played by the computer. Upright: face to face. Sideways: side by side.', how: 'Move with the stick. PASS, SET, then SPIKE. Press BLOCK at the net. Drag a button to aim.', opt: [
+    { k: 'n', n: 'Team size', v: [['2v2', 2], ['3v3', 3], ['4v4', 4], ['6v6', 6]], d: 1 }, { k: 'to', n: 'Points', v: [['7', 7], ['15', 15], ['25', 25]], d: 0 }, LV] },
+  { id: 'bowl', a: 'Kancil', b: 'Bowl', tag: 'Ten-pin bowling, 1–12 players', go: 'Start game', max: 12, file: './bowling.js', cls: 'Bowling', same: 'Pass the phone after every turn.', how: 'Set STAND, AIM and SPIN. Hold BOWL and let go while the ring is in the green.', opt: [
+    { k: 'fr', n: 'Frames', v: [['3', 3], ['5', 5], ['10', 10]], d: 2 }, { k: 'riv', n: 'Computer rivals', v: [['0', 0], ['1', 1], ['2', 2], ['3', 3]], d: 1, solo: 1 }, LV] },
+];
+export const defaults = g => (GAMES[g].opt || []).map(o => o.d);
+export const okOpts = (g, a) => (GAMES[g].opt || []).map((o, i) => Array.isArray(a) && Number.isInteger(a[i]) && o.v[a[i]] ? a[i] : o.d);
+export const values = (g, a) => { const r = {}; (GAMES[g].opt || []).forEach((o, i) => r[o.k] = o.v[a[i]][1]); return r; };
+export const brief = (g, a, solo) => (GAMES[g].opt || []).map((o, i) => o.own || (o.solo && !solo) ? '' : /^\d+$/.test(o.v[a[i]][0]) ? o.v[a[i]][0] + ' ' + o.n.toLowerCase() : o.v[a[i]][0]).filter(Boolean).join(', ');
+const rng = s => { s >>>= 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+// people: [{ id, name, skin, ride, team, local }]
+export function build(g, a, seed, people, solo) {
+  const M = GAMES[g], o = values(g, a), R = rng(seed), used = new Set(people.map(p => p.skin)); const bot = team => { let s; do s = Math.floor(R() * SKINS.length); while (used.has(s)); used.add(s); return { team, name: SKINS[s].name.slice(0, 12), skin: s, human: false, ride: 0 }; }; let P = people.slice(0, M.max).map(p => ({ ...p, human: true, team: p.team ? 1 : 0 }));
+  if (M.teams) { let per = o.n; const top = M.id === 'smash' ? 2 : 6; per = Math.min(top, Math.max(per, Math.ceil(P.length / 2))); const c = [0, 0]; for (const p of P) { if (c[p.team] >= per) p.team = 1 - p.team; c[p.team]++; } if (P.length > 1 && (!c[0] || !c[1])) { const t = c[0] ? 0 : 1, half = P.length >> 1; P.slice(-half).forEach(p => p.team = 1 - t); c[t] -= half; c[1 - t] = half; } for (const t of [0, 1]) while (c[t] < per) { P.push(bot(t)); c[t]++; } P = [...P.filter(p => !p.team), ...P.filter(p => p.team)]; }
+  else { P.forEach(p => p.team = 0); const n = M.id === 'race' ? M.min : solo ? 1 + o.riv : 0; while (P.length < n) P.push(bot(0)); }
+  return { players: P, opts: o };
+}
