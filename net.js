@@ -17,7 +17,7 @@ export class Mqtt {
     return new Promise((ok, fail) => {
       let done = false;
       const bad = () => { if (!done) { done = true; clearTimeout(t); this.close(); fail(new Error('connect')); } };
-      const t = setTimeout(bad, 7000);
+      const t = setTimeout(bad, 11000);
       let ws;
       try { ws = this.ws = new WebSocket(this.url, 'mqtt'); } catch (e) { return bad(); }
       ws.binaryType = 'arraybuffer';
@@ -79,7 +79,7 @@ export class Room {
   async join(code) {
     code = cleanCode(code);
     if (code.length !== 5 || ABC.indexOf(code[0]) < 0) throw new Error('A room code has 5 letters or numbers.');
-    try { await this.connect(code); } catch (e) { throw new Error('Could not reach the game server. Check your internet and try again.'); }
+    try { await this.connect(code); } catch (e) { if (this.left) return; try { await this.connect(code); } catch (e2) { throw new Error('Could not reach the game server. Check your internet and try again.'); } }
     this.hello(true);
     for (let i = 0; i < 25 && this.players.size < 2; i++) await new Promise(r => setTimeout(r, 200));
     if (this.players.size < 2) { this.leave(); throw new Error('No room found with that code. Ask your friend to keep the room open.'); }

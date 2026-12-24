@@ -23,7 +23,8 @@ export class Board {
   drop(kind, id) { if (kind === 'friends') { delete this.friends[id]; this.gone.push(id); } else delete this.local[id]; this.keep(); }
   list(kind) { const r = [{ ...this.me, me: true }]; for (const k in this[kind]) r.push({ ...this[kind][k], id: k }); return r.sort((a, b) => b.d - a.d || (a.me ? -1 : 1)); }
   // leave my note, read my friends' notes. Tries every server, so one being down does not matter
-  async sync(onChange) {
+  async sync(onChange) { return await this.once(onChange) || (navigator.onLine && !this.busy ? (await new Promise(r => setTimeout(r, 1500)), await this.once(onChange)) : false); }
+  async once(onChange) {
     if (!navigator.onLine || this.busy) return false; this.busy = true; const ids = Object.keys(this.friends).slice(0, 60), note = JSON.stringify(this.me); let got = 0;
     await Promise.all(this.brokers.map(async url => { const m = new Mqtt(url); try { await m.open([TOPIC + this.id, ...ids.map(i => TOPIC + i)], (t, x) => { const id = t.slice(TOPIC.length); if (x.length > 300 || !(id in this.friends)) return; try { this.meet(id, JSON.parse(x)); onChange && onChange(); } catch (e) {} }, () => {}); got++; if (this.me.d) m.send(TOPIC + this.id, note, true); await new Promise(r => setTimeout(r, 2200)); } catch (e) {} m.close(); }));
     this.busy = false; if (got) this.dirty = false; return got > 0;
