@@ -4,7 +4,7 @@ import { Mqtt, BROKERS, cleanName, num } from './net.js';
 const KEY = 'kancildash_board', TOPIC = 'kancildash/v2/best/', OK = /^[a-z0-9]{14}$/, MAXD = 200000;
 const day = () => Math.floor(Date.now() / 864e5), rid = () => { const a = crypto.getRandomValues(new Uint8Array(14)); return [...a].map(v => 'abcdefghijklmnopqrstuvwxyz0123456789'[v % 36]).join(''); };
 // g = other games: best lap in ms on circuit 1-3, then points for GP, Smash, Volley, best bowling score, bowling points
-export const NG = 23, BOWL = 6, HIGH = 13; const cleanG = g => Array.from({ length: NG }, (_, i) => Math.floor(num(Array.isArray(g) ? g[i] : 0, 0, i < 3 ? 6e5 : i === BOWL ? 300 : i === HIGH ? 5000 : 1e6))).map((v, i) => i < 3 && v && v < 15000 ? 0 : v), best = (a, b) => a.map((v, i) => i < 3 ? (v && b[i] ? Math.min(v, b[i]) : v || b[i]) : Math.max(v, b[i]));
+export const NG = 42, BOWL = 6, HIGH = 13; const cleanG = g => Array.from({ length: NG }, (_, i) => Math.floor(num(Array.isArray(g) ? g[i] : 0, 0, i < 3 ? 6e5 : i === BOWL ? 300 : i === HIGH ? 5000 : 1e6))).map((v, i) => i < 3 && v && v < 15000 ? 0 : v), best = (a, b) => a.map((v, i) => i < 3 ? (v && b[i] ? Math.min(v, b[i]) : v || b[i]) : Math.max(v, b[i]));
 const clean = o => ({ g: cleanG(o.g), n: cleanName(o.n), s: num(o.s, 0, 9999) | 0, d: Math.floor(num(o.d, 0, MAXD)), p: Math.floor(num(o.p, 0, 1e8)), w: num(o.w, 0, 1e6) | 0, t: num(o.t, 0, 1e6) | 0 });
 export class Board {
   constructor(name, brokers) {

@@ -1,0 +1,59 @@
+// Kancil Buah: swipe to slice the fruit, leave the bombs. The fruit is thrown in the same order on every phone.
+import { T, Kit, rbox, cyl, ball, cone, ring, stage, plain, tex, floor, Trail, animate, start, clamp, mix } from './play.js';
+import { Lane, seeded } from './lane.js';
+import { palm } from './props.js';
+const PI = Math.PI, hyp = Math.hypot, G = 13;
+// name, radius, points, skin, flesh, seeds, stretch
+const F = [
+  { n: 'semangka', r: .82, v: 1, c: '#2f9a3f', c2: '#1f6e2c', f: '#ff4f5e', s: '#2a1014', y: 1 },
+  { n: 'oren', r: .6, v: 1, c: '#ff9a1e', c2: '#ffb84a', f: '#ffc25a', s: '#fff1c8', y: 1 },
+  { n: 'manggis', r: .56, v: 2, c: '#5a1f4a', c2: '#7a2f5e', f: '#fff6ee', s: '#c84a7a', y: .95 },
+  { n: 'betik', r: .62, v: 1, c: '#ffb02e', c2: '#8fc84a', f: '#ff7a3a', s: '#2a1a14', y: 1.45 },
+  { n: 'rambutan', r: .5, v: 2, c: '#e8303a', c2: '#ffcf3a', f: '#fffaf0', s: '#b8804a', y: 1.05, hair: 1 },
+  { n: 'nanas', r: .62, v: 2, c: '#e8a02e', c2: '#b8741a', f: '#ffe14a', s: '#ffc21e', y: 1.35, leaf: 1 },
+  { n: 'durian', r: .84, v: 3, c: '#8fb23a', c2: '#66881f', f: '#ffe48a', s: '#e8b84a', y: 1.12, spike: 1 },
+  { n: 'emas', r: .62, v: 10, c: '#ffd23f', c2: '#fff0a0', f: '#fff6c8', s: '#ff9f1e', y: 1, gold: 1 }];
+const half = (d, q) => { // q = 1 right half, -1 left half
+  const k = new Kit(), g = new T.SphereGeometry(d.r, 22, 16, q > 0 ? -PI / 2 : PI / 2, PI), o = { s: [1, d.y, 1] }; k.add(g, d.c, 0, 0, 0, o); const n = new T.CircleGeometry(d.r, 26); k.add(n, d.f, q * .004, 0, 0, { r: [0, -q * PI / 2, 0], s: [1, d.y, 1] }); k.add(new T.RingGeometry(d.r * .88, d.r, 26), d.n === 'semangka' ? '#eaf6c8' : d.c2, 0, 0, 0, { r: [0, -q * PI / 2, 0], s: [1, d.y, 1] });
+  for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2, e = d.r * (i % 2 ? .55 : .34); k.add(ball(d.r * .075, 6), d.s, -q * .01, Math.sin(a) * e * d.y, Math.cos(a) * e, { s: [.5, 1.3, .8] }); }
+  if (d.n === 'semangka') for (let i = -2; i <= 2; i++) k.add(new T.TorusGeometry(d.r * 1.003, .035, 5, 16, PI), d.c2, 0, 0, 0, { r: [0, i * .5 + (q > 0 ? 0 : PI), PI / 2 * -1] });
+  const put = (N, f) => { for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996, x = Math.cos(a) * r; if (x * q > .04) f(x, y, Math.sin(a) * r, i); } }, qt = (x, y, z) => { const e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(x, y, z).normalize())); return [e.x, e.y, e.z]; };
+  if (d.spike) put(90, (x, y, z) => k.add(cone(.085, .2, 5), d.c2, x * d.r * 1.04, y * d.r * d.y * 1.04, z * d.r * 1.04, { r: qt(x, y, z) })); if (d.hair) put(80, (x, y, z, i) => k.add(cone(.022, .26, 4), i % 3 ? d.c : '#9ad04a', x * d.r * 1.15, y * d.r * 1.2, z * d.r * 1.15, { r: qt(x, y, z) })); if (d.leaf) { for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; if (Math.cos(a) * q < -.2) continue; k.add(cone(.09, .62, 5), i % 2 ? '#3f9a4a' : '#5fb84a', Math.cos(a) * .13, d.r * d.y + .22, Math.sin(a) * .13, { r: [Math.sin(a) * .5, 0, -Math.cos(a) * .5] }); } put(46, (x, y, z) => k.add(ball(.09, 6), d.c2, x * d.r, y * d.r * d.y, z * d.r)); } if (d.n === 'manggis') { for (let i = 0; i < 4; i++) k.add(ball(.2, 8), '#5fae4a', Math.cos(i * 1.57 + .7) * .2 * (Math.cos(i * 1.57 + .7) * q > 0 ? 1 : 0), d.r * .93, Math.sin(i * 1.57 + .7) * .2, { s: [1, .25, 1] }); } else if (d.n === 'oren') k.add(ball(.09, 6), '#3f9a4a', q * .03, d.r, 0, { s: [1, .5, 1] });
+  if (d.gold) { k.halo('#ffd23f', 0, 0, .1, 1.7, 0, .55); } return k; };
+const bomb = () => { const k = new Kit(); k.add(ball(.66, 20), '#26222e', 0, 0, 0); k.add(cyl(.2, .24, .2, 12), '#4a4456', 0, .68, 0); for (let i = 0; i < 6; i++) k.add(ball(.045, 6), '#c8a06a', Math.sin(i * .5) * .12, .8 + i * .07, 0); k.add(ball(.12, 8), '#ffcf3a', .1, 1.22, 0, { glow: 1 }); k.halo('#ff7a2a', .1, 1.22, .05, .6, 0, .9); for (const x of [-1, 1]) { k.add(ball(.13, 10), '#ffffff', x * .2, .1, .6, { s: [1, 1.2, .5] }); k.add(ball(.065, 8), '#d6352f', x * .18, .08, .67); k.add(rbox(.26, .06, .06, .02), '#0f0c14', x * .22, .3, .62, { r: [0, 0, x * .45] }); } k.add(ring(.66, .05, PI * 2, 30), '#ff3a4a', 0, 0, 0, { r: [0, 0, 0] }); return k; };
+export function orchard() {
+  const s = stage({ sky: ['#ff8f5a', '#ffc27a', '#ffe9b8'], fog: ['#ffd9a0', 30, 90], hemi: '#fff4e0', under: '#c89a6a', hi: 2.2, sun: '#ffe6b8', si: 2.4, at: [-6, 14, 12], area: 14 }), k = new Kit(), g = new Kit(), gr = tex(256, 256, (c, w, h) => { c.fillStyle = '#7fb84a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 1100; i++) { c.fillStyle = i % 2 ? '#74ac42' : '#90c85a'; c.fillRect(Math.random() * w, Math.random() * h, 2, 5); } }, 14, 14); s.add(floor(160, 120, plain({ map: gr }), 0, -4.2, -30));
+  const C = ['#ff4f5e', '#ff9a1e', '#e8303a', '#ffcf3a', '#8fb23a']; for (let i = 0; i < 15; i++) { const x = -26 + i * 3.7 + (i % 2), z = -13 - (i % 3) * 5, h = 4 + (i % 3); k.add(cyl(.35, .5, h, 8), '#7a5030', x, h / 2 - 4.2, z); for (let j = 0; j < 4; j++) k.add(ball(2 - j * .2, 11), ['#3f8f42', '#4fa34a', '#5fb552'][(i + j) % 3], x + Math.cos(j * 1.7) * 1.1, h - 3.2 + j * .55, z + Math.sin(j * 1.7) * .8); for (let j = 0; j < 7; j++) k.add(ball(.24, 8), C[(i + j) % 5], x + Math.cos(j * 2.4) * 1.9, h - 3 + (j % 4) * .7, z + 1.5); }
+  for (let i = 0; i < 6; i++) palm(k, -30 + i * 12, -34, 12 + (i % 3) * 2, i % 2 ? 1.4 : -1.4); for (let i = 0; i < 9; i++) k.add(ball(1, 14), i % 2 ? '#e8b06a' : '#d89a5a', -70 + i * 18, -8, -62, { s: [16, 14 + (i * 5 % 4) * 4, 8] }); g.add(new T.CircleGeometry(5, 36), '#fff2c0', 12, 13, -70, { glow: 1 }); g.halo('#ffd27a', 12, 13, -69, 17, 0, .6);
+  k.add(rbox(15, .5, 3, .12), '#a8683a', 0, -3.3, -3.4); for (let i = 0; i < 15; i++) k.add(rbox(.96, .1, 3.1, .03), i % 2 ? '#c8844a' : '#b87640', -7 + i, -3.03, -3.4); for (const x of [-6.6, 6.6]) k.add(rbox(.5, 1.6, 2.4, .1), '#7a4826', x, -4, -3.4); for (const q of [-1, 1]) { k.add(rbox(2.6, 1.1, 1.8, .1), '#d8a05a', q * 4.6, -2.45, -3.4); for (let i = 0; i < 12; i++) k.add(ball(.36, 10), C[(i + (q > 0 ? 2 : 0)) % 5], q * 4.6 - 1 + (i % 4) * .66, -1.85 + (i > 7 ? .35 : 0), -4 + Math.floor(i / 4) * .55); }
+  for (let i = 0; i < 24; i++) k.add(cone(.3, .75, 4), ['#e2352f', '#ffcf3a', '#2f9ad8'][i % 3], -9.2 + i * .8, 5.6 - Math.sin(i / 23 * PI) * 1, -6.5, { r: [PI, 0, 0], s: [1, 1, .12] }); for (const x of [-9.6, 9.6]) k.add(cyl(.14, .18, 11, 8), '#8a5a34', x, 1, -6.5); s.add(k.mesh(), g.mesh()); return s;
+}
+export class Buah extends Lane {
+  constructor(c) { super(c, { title: 'Kancil Buah', time: c.opts.sec, neg: 0, par: 4 }); }
+  build() {
+    const s = orchard(), g = this.p && this.who(this.p); if (g) { g.position.set(0, -3, -3.4); g.scale.setScalar(1.25); g.rotation.y = PI; s.add(g); }
+    this.geo = F.map(d => [half(d, -1), half(d, 1)]); this.bg = bomb(); this.live = []; this.tr = [0, 1, 2].map(i => { const t = new Trail(s, 12); t.col.set(['#ffffff', '#ffe9a0', '#a0f0ff'][i]); t.w = .2; return t; }); this.cam.fov = 46; this.plan(); return s;
+  }
+  // when each fruit comes: gentle at the start, busy at the end
+  plan() {
+    const R = this.R, L = this.o.sec, P = this.P = [], H = this.lv; let t = .3, n = 0; while (t < L - 1.6) { const u = t / L, m = 1 + Math.floor(R() * (1.6 + u * 3.2 + H * .4)), row = R() < .3; for (let i = 0; i < m; i++) { const x = (R() - .5) * 1.5, k = R(), gold = n > 6 && k > .985, bad = n > 3 && k < .1 + u * .08 + H * .03; P.push({ t: t + i * (row ? .16 : .05), k: bad ? -1 : gold ? 7 : Math.floor(R() * 7), x, h: .55 + R() * .42, d: -x * (.35 + R() * .5) + (R() - .5) * .35, w: (R() - .5) * 5, a: R() * 6 }); n++; } t += 1.25 - u * .55 + R() * .5 - H * .08; } P.sort((a, b) => a.t - b.t); this.pi = 0;
+  }
+  sized() { const t = this.tall; this.W = t ? 3.1 : 6.6; this.H = 5.2; this.cam.fov = 46; const D = Math.max(this.H / Math.tan(23 * PI / 180), this.W / Math.tan(23 * PI / 180) / this.cam.aspect); this.D = D; this.cam.position.set(0, .4, D); this.cam.lookAt(0, .4, 0); this.cam.updateProjectionMatrix(); }
+  throw(e) { const bad = e.k < 0, g = new T.Group(), d = bad ? { r: .66, y: 1 } : F[e.k], S = this.tall ? .82 : 1; let a, b; if (bad) { a = this.bg.mesh(); g.add(a); } else { a = this.geo[e.k][0].mesh(); b = this.geo[e.k][1].mesh(); g.add(a, b); } g.scale.setScalar(S); const y0 = -this.H - .9, top = mix(.4, this.H - .3, e.h), vy = Math.sqrt(2 * G * (top - y0)), T0 = 2 * vy / G; const o = { k: e.k, g, a, b, d, r: d.r * S, x: e.x * this.W, y: y0, vx: e.d * this.W / T0 * 1.6, vy, w: e.w, an: e.a }; g.position.set(o.x, o.y, 0); this.scene.add(g); this.live.push(o); this.c.sfx(bad ? 'slide' : ''); }
+  step(dt) { while (this.pi < this.P.length && this.P[this.pi].t <= this.clock) this.throw(this.P[this.pi++]); if (this.cb && this.clock - this.cb.t > .34) this.combo(); this.phys(dt); }
+  phys(sp) { for (const o of this.live) { if (o.dead) continue; o.vy -= G * sp; o.x += o.vx * sp; o.y += o.vy * sp; if (o.cut) o.ct += sp; else o.an += o.w * sp; if (o.y < -this.H - 2) { o.dead = 1; this.scene.remove(o.g); } } if (this.live.length > 30) this.live = this.live.filter(o => !o.dead); }
+  combo() { const c = this.cb; this.cb = null; if (c.n < 3) return; this.add(c.n); this.pop(c.n + ' in one! +' + c.n, c.x, c.y + .8, 0, '#7be0ff'); this.c.sfx('power'); if (this.p.g) start(this.p.g, 'block'); this.best = Math.max(this.best || 0, c.n); }
+  drag(q, l) { const a = this.onZ(l.u, l.v, 0), b = this.onZ(q.u, q.v, 0), dx = b.x - a.x, dy = b.y - a.y, L = hyp(dx, dy); if (L < .02) return; const ms = Math.max(4, q.t - l.t); if (L / ms * 1000 < 2.2) return; for (const o of this.live) { if (o.cut) continue; const k = clamp(((o.x - a.x) * dx + (o.y - a.y) * dy) / (L * L), 0, 1), d = hyp(a.x + dx * k - o.x, a.y + dy * k - o.y); if (d < o.r * (o.k < 0 ? .85 : 1.12)) this.slice(o, Math.atan2(dy, dx)); } }
+  slice(o, an) {
+    o.cut = 1; if (o.k < 0) { this.add(-10); this.kick = 1.4; this.c.sfx('boom'); this.pop('-10', o.x, o.y, 0, '#ff5a5a'); this.bits.burst(o.x, o.y, .3, ['#ff7a2a', '#ffcf3a', '#3a3444', '#ffffff'], 40, 7, 1.2, .9); this.scene.remove(o.g); o.dead = 1; this.cb = null; this.el.lay.animate([{ background: 'rgba(255,60,40,.55)' }, { background: 'transparent' }], 420); return; }
+    const d = o.d; this.add(d.v); this.c.sfx(d.gold ? 'win' : 'spike'); this.pop('+' + d.v, o.x, o.y, 0, d.gold ? '#ffd23f' : '#ffffff'); this.bits.burst(o.x, o.y, .2, [d.f, d.c, d.f], d.gold ? 34 : 15, 4.4, 1, .7); o.g.rotation.set(0, 0, an + PI / 2); o.a.position.set(0, 0, 0); o.nx = Math.cos(an + PI / 2); o.ny = Math.sin(an + PI / 2); o.s = 0; o.ct = 0; o.vy = Math.max(o.vy, 1.5); const c = this.cb; this.cb = { n: (c ? c.n : 0) + 1, t: this.clock, x: o.x, y: o.y }; if (this.p.g && !this.p.g.userData.act) start(this.p.g, 'smash'); this.cuts = (this.cuts || 0) + 1;
+  }
+  key() {}
+  timeup() { if (this.cb) this.combo(); }
+  bot(p, dt) { const u = this.clock / this.o.sec; this.drip(p, dt, [1.1, 1.75, 2.6][this.lv] * (.6 + u * 1), 1, 4); }
+  drawx(dt) {
+    if (!this.play) this.phys(Math.min(dt, .05)); for (const o of this.live) { if (o.dead) continue; o.g.position.set(o.x, o.y, 0); if (o.cut) { const e = o.ct * 3.2; o.a.position.x = -e * .9; o.b.position.x = e * .9; o.a.rotation.set(o.ct * 2, 0, o.ct * 2.4); o.b.rotation.set(o.ct * 2, 0, -o.ct * 2.4); } else { o.g.rotation.set(Math.sin(o.an) * .3 * (o.k < 0 ? .4 : 1), o.k < 0 ? 0 : o.an * .6 + .5, o.an * .5); } }
+    const P = [...this.ptr.values()]; this.tr.forEach((t, i) => { const q = P[i]; if (q && this.play) { const v = this.onZ(q.u, q.v, .9); t.tick(v.x, v.y, v.z, this.cam, true); } else t.tick(0, 0, 0, this.cam, false); }); if (this.p && this.p.g) { const w = this.fin && this.wins().includes(this.p); animate(this.p.g, this.t, w ? { win: 1, base: -3 } : { ready: 1, face: PI }, dt); if (!w) this.p.g.position.y = -3; } if (this.fin) this.bits.confetti(9, 5, 3);
+  }
+  info() { return (this.cuts || 0) + ' fruits cut' + (this.best ? ', best combo ' + this.best : ''); }
+}
