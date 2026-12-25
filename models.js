@@ -87,7 +87,7 @@ export const SKINS = [
   ...[
     ['CT', { hair: 'tudung', hairC: '#d9d2cb', plush: 'giraffe', top: '#f7ecb4', top2: '#eadda0', sleeve: '#f7ecb4', puff: 1, peplum: '#f7ecb4', pants: '#1f1d24', shoe: '#2a2730', skin: '#f0c8a0', party: '#ff8fb8', watch: '#6b3f26', stance: 'cross', trim: '#ff9a4a' }],
     ['Mai', { hair: 'tudung', hairC: '#1d1b22', plush: 'dino', top: '#1d1b22', top2: '#2b2832', sleeve: '#1d1b22', pants: '#1d1b22', skirt: '#1d1b22', gown: 1, shoe: '#2a2730', skin: '#f0c8a0', lash: 1, watch: '#e9c46a', stance: 'chin', trim: '#62b557' }],
-    ['Put', { hair: 'tudung', hairC: '#f2bccb', dotsC: '#d9839c', plush: 'bear', top: '#1b1a20', top2: '#2b2832', sleeve: '#1b1a20', puff: 1, peplum: '#1b1a20', pants: '#2a2a33', shoe: '#1b1a20', skin: '#eec39a', lash: 1, phone: '#f4f4f6', bag: '#7a4526', stance: 'phone', trim: '#b9763c' }],
+    ['Put', { hair: 'tudung', hairC: '#f2bccb', plush: 'bear', top: '#1b1a20', top2: '#2b2832', sleeve: '#1b1a20', puff: 1, peplum: '#1b1a20', pants: '#2a2a33', shoe: '#1b1a20', skin: '#eec39a', lash: 1, phone: '#f4f4f6', bag: '#7a4526', stance: 'phone', trim: '#b9763c' }],
     ['Aref Laoban', { hair: 'wavy', hairC: '#1c181b', plush: 'shark', top: '#5f9fc0', top2: '#5f9fc0', pin: '#e9f4f8', sleeve: '#5f9fc0', pants: '#1f1d24', shoe: '#ffffff', skin: '#d9a272', lens: '#ffc93a', collar: '#5f9fc0', stance: 'head', trim: '#7d8894' }],
     ['Daos', { hair: 'wavy', hairC: '#17141a', big1: 1, top: '#20242c', top2: '#2b303a', sleeve: '#20242c', pants: '#17161b', shoe: '#17161b', skin: '#c98f60', shades: 1, plain: 1, collar: '#2b303a', strap: '#0f0f13', buttons1: '#454b57', watch: '#0f0f13', stance: 'cool', trim: '#4f5a6c' }],
   ].map(([n, x]) => H(n, 0, { friend: 1, ...x })),
@@ -115,7 +115,7 @@ export const SKINS = [
   ].map(k => ({ ...k, meme: 1 })),
   H('Ari', 0, { friend: 1, hair: 'tudung', hairC: '#22335f', shawl: 1, brooch: '#f4f6fb', top: '#4a83cc', top2: '#3f74b8', pin: '#1f3766', pinArm: 1, sleeve: '#4a83cc', longS: 1, peplum: '#4a83cc', collar: '#4a83cc', pants: '#18171c', shoe: '#2a2730', skin: '#eec39a', frame: '#dfe7f0', lash: 1, bow: 0, archer: '#17161a', stance: 'archer', trim: '#c8413c' }),
   H('Piya', 0, { friend: 1, hair: 'tudung', hairC: '#17161b', shawl: 1, hat: 'cap', hatC: '#cdd5e6', capS: 1.08, top: '#64294c', top2: '#4b1d39', sleeve: '#64294c', longS: 1, slim: 1, peplum: '#64294c', cuffs: '#4b1d39', pants: '#1c1b21', shoe: '#e9e6ea', skin: '#e3b088', frame: '#4a1c2a', frameR: .118, trim: '#8a3a66' }),
-  H('Ittiut', 0, { friend: 1, hair: 'curtain', hairC: '#17141a', brow: '#17141a', grin: 1, top: '#e9effa', top2: '#e9effa', shirt: '#8497c4', sleeve: '#e9effa', collar: '#fbfcff', pants: '#79a3cf', wide: '#8fb6dc', shoe: '#f4f4f6', skin: '#c68d5f', bangle: ['#cfd5de', '#e3b552', '#3a3f4c'], stance: 'waist', trim: '#6f8fd0' }),
+  H('Ittiut', 0, { friend: 1, hair: 'curtain', hairC: '#17141a', brow: '#17141a', grin: 1, top: '#edf2fb', top2: '#edf2fb', shirt: '#c8d4ea', sleeve: '#edf2fb', openC: '#f8faff', pants: '#79a3cf', wide: '#8fb6dc', shoe: '#f4f4f6', skin: '#c68d5f', bangle: ['#cfd5de', '#e3b552', '#3a3f4c'], stance: 'side', trim: '#6f8fd0' }),
 ];
 const RAIN = ['#ff6b8b', '#ffb03a', '#ffe45c', '#6fdc8c', '#5ab8ff', '#b48cff'];
 
@@ -336,8 +336,13 @@ function human(o, mat) {
   if (!o.shirt) b.add(box(.12, .5, .02), o.top2, 0, 1.03, -.185 * fat);
   if (o.pin) for (let i = -3; i <= 3; i++) b.add(rbox(.018, .585, .368, .008), o.pin, i * .068, 1.02, 0);
   if (o.shirt) { // long loose button-up with thin stripes and a curved hem
-    b.add(surf(shirtAt(), 52, 18), o.top); for (let i = 1; i < 44; i++) { const q = shirtAt(i / 44, .0046, .0045); b.add(surf((u, v) => q(u, .075 + v * .92), 1, 13), o.shirt); }
-    b.add(surf(shirtAt(0, .026, .008), 2, 14), '#ffffff'); for (let i = 0; i < 6; i++) b.add(ball(.0135, 8), '#b9c2d6', ...shirtAt(0, .001, .012)(.5, .17 + i * .135));
+    b.add(surf(shirtAt(), 52, 18), o.top); for (let i = 1; i < 44; i++) { const q = shirtAt(i / 44, .0036, .0045); b.add(surf((u, v) => q(u, .075 + v * .92), 1, 13), o.shirt); }
+    const pl = shirtAt(0, .026, .008); b.add(surf((u, v) => pl(u, .2 + v * .8), 2, 12), '#fbfcff'); for (let i = 0; i < 5; i++) { const p = shirtAt(0, .001, .009)(.5, .33 + i * .135); b.add(cyl(.0165, .0165, .006, 14), '#cdd5e4', ...p, { r: [PI / 2, 0, 0] }); b.add(cyl(.0135, .0135, .014, 14), '#ffffff', ...p, { r: [PI / 2, 0, 0] }); }
+    // top button left open: skin in the V, two collar leaves, a band round the back of the neck
+    const on = (x, v, off) => { const [a, d] = curve(CUT, v), S = Math.min(1, Math.abs(x) / a) ** 1.25; return [x, 1.325 - .76 * v, -(d * Math.sqrt(1 - S * S) ** .8 + off)]; };
+    b.add(surf((u, v) => on((.5 - u) * (.004 + .196 * (1 - v)), .03 + v * .215, .0095), 8, 10), sk);
+    for (const x of [-1, 1]) for (const [g, off, col] of [[.007, .013, '#b4c0d8'], [0, .02, o.openC]]) { const Q = [[.066 - g, .012], [.165 + g, .035], [.022 - g * .6, .185 + g], [.118 + g, .27 + g * 1.6]]; b.add(surf((u, v) => { const k = x > 0 ? 1 - u : u, m = j => (Q[0][j] * (1 - k) + Q[1][j] * k) * (1 - v) + (Q[2][j] * (1 - k) + Q[3][j] * k) * v; return on(x * m(0), m(1), off + .012 * Math.sin(v * PI) * (1 - k)); }, 6, 8), col); }
+    for (const q of [-1, 1]) b.add(surf((u, v) => { const A = q * (u - .5) * 4.1, R = .15 + .045 * v + (q < 0 ? 0 : -.008); return [Math.sin(A) * R, 1.37 - .075 * Math.abs(2 * u - 1) ** 5 * (1 - v) - v * .095, Math.cos(A) * R * .92]; }, 24, 3), o.openC);
     const pk = shirtAt(-.09, .062, .007); b.add(surf((u, v) => pk(u, .2 + v * .2), 6, 3), '#ffffff'); for (let i = 0; i < 4; i++) { const q = shirtAt(-.09 + (i - 1.5) * .0205, .0046, .0105); b.add(surf((u, v) => q(u, .225 + v * .17), 1, 3), o.shirt); } }
   if (o.peplum) b.add(cyl(.27, .37, .24, 22), o.peplum, 0, .77, 0, { s: [1, 1, .78] });
   if (o.pinArm) { b.add(cyl(.29, .36, .36, 26), o.top, 0, .7, 0, { s: [1, 1, .8] }); for (let i = 0; i < 22; i++) { const a = i * .2856; b.add(cyl(.0085, .0085, .36, 4), o.pin, Math.sin(a) * .328, .7, Math.cos(a) * .262, { r: [Math.cos(a) * -.155, 0, Math.sin(a) * .195] }); } }
@@ -402,7 +407,6 @@ function human(o, mat) {
   if (o.bow) { for (const x of [-1, 1]) h.add(ball(.11, 8), '#ffffff', x * .1, y + .4, .08, { s: [1.1, .75, .4], r: [0, 0, x * .4] }); h.add(ball(.05, 8), o.bow, 0, y + .4, .06); }
   if (o.lens) { for (const x of [-1, 1]) { h.add(rbox(.2, .15, .02, .05), o.lens, x * .132, y + .005, -.33); for (const [w, hh, dx, dy] of [[.225, .026, 0, .078], [.225, .02, 0, -.072], [.02, .16, .103, 0], [.02, .16, -.103, 0]]) h.add(rbox(w, hh, .03, .009), '#17141a', x * .132 + dx, y + .005 + dy, -.338); h.add(ball(.036, 8), '#4a2410', x * .132, y, -.337, { s: [1, 1.35, .3] }); h.add(rbox(.022, .03, .32, .01), '#17141a', x * .335, y + .03, -.17); } h.add(rbox(.07, .025, .03, .01), '#17141a', 0, y + .03, -.345); }
   if (o.party) { for (const x of [-1, 1]) { h.add(ring(.125, .032, 6.2832, 20), o.party, x * .145, y + .005, -.335); h.add(cyl(.112, .112, .012, 18), '#ffd3e2', x * .145, y + .005, -.3, { r: [PI / 2, 0, 0] }); for (let i = 0; i < 4; i++) { const a = (i - 1.5) * .42 + x * .15, c0 = ['#ffd23f', '#5ad1c4', '#ff5fa2', '#8f7bff'][i]; h.add(cyl(.016, .016, .1, 7), c0, x * .145 + Math.sin(a) * .19, y + .005 + Math.cos(a) * .19, -.345, { r: [0, 0, -a] }); h.add(ball(.02, 7), '#fff0a0', x * .145 + Math.sin(a) * .255, y + .005 + Math.cos(a) * .255, -.345, { glow: 1 }); } } h.add(rbox(.07, .035, .03, .01), o.party, 0, y + .01, -.345); }
-  if (o.dotsC) for (let i = 0; i < 30; i++) { const a = i * 2.4, v = -.35 + (i / 30) * .75; h.add(ball(.024, 6), o.dotsC, Math.sin(a) * (.405 - Math.max(0, v) * .12), y + v, .13 + Math.abs(Math.cos(a)) * .36 * Math.sqrt(1 - v * v * 3), { s: [1, 1, .6] }); }
   const pl = o.plush;
   if (pl === 'shark') {
     const G = '#77838f', G2 = '#5d6873', zz = .06;
@@ -515,7 +519,7 @@ export function character(i, ghost) {
   u.auto = [o.trim || '#ff5fa2', o.kind === 'quad' ? (o.sash || o.coat) : (o.top2 || o.coat)]; setRide(r, 0, ghost); u.phase = 0; u.shoes = springs(r, mat); return r;
 }
 // resting poses for the gang: [left arm, right arm] as x, y, z angles
-const STANCE = { waist: [[.64, 0, .62], [.02, 0, .07]], archer: [[1.5, 0, .12], [1.42, 0, -.62]], sit: [[.95, 0, .62], [1.0, 0, -.34]], calm: [[.75, 0, .42], [.75, 0, -.42]], knight: [[1.35, 0, .28], [1.55, 0, .5]], thumb: [[.1, 0, -.12], [1.5, 0, .1]], cross: [[1.15, 0, .95], [1.25, 0, -.95]], chin: [[.15, 0, -.12], [2.15, 0, -.42]], phone: [[2.2, 0, .5], [2.2, 0, -.38]], head: [[-.35, 0, -2.9], [-.35, 0, 2.9]], cool: [[2.45, 0, -.12], [1.1, 0, -.95]] };
+const STANCE = { side: [[.03, 0, -.08], [.03, 0, .08]], archer: [[1.5, 0, .12], [1.42, 0, -.62]], sit: [[.95, 0, .62], [1.0, 0, -.34]], calm: [[.75, 0, .42], [.75, 0, -.42]], knight: [[1.35, 0, .28], [1.55, 0, .5]], thumb: [[.1, 0, -.12], [1.5, 0, .1]], cross: [[1.15, 0, .95], [1.25, 0, -.95]], chin: [[.15, 0, -.12], [2.15, 0, -.42]], phone: [[2.2, 0, .5], [2.2, 0, -.38]], head: [[-.35, 0, -2.9], [-.35, 0, 2.9]], cool: [[2.45, 0, -.12], [1.1, 0, -.95]] };
 export function pose(k, t, st, dt = .016) {
   const u = k.userData, B = u.body, ease = (a, b, q = .3) => a + (b - a) * Math.min(1, q * dt * 60);
   u.phase += dt * (st.rate || 15); const a = u.phase, sin = Math.sin(a);
