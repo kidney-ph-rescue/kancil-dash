@@ -115,7 +115,7 @@ export const SKINS = [
   ].map(k => ({ ...k, meme: 1 })),
   H('Ari', 0, { friend: 1, hair: 'tudung', hairC: '#22335f', shawl: 1, brooch: '#f4f6fb', top: '#4a83cc', top2: '#3f74b8', pin: '#1f3766', pinArm: 1, sleeve: '#4a83cc', longS: 1, peplum: '#4a83cc', collar: '#4a83cc', pants: '#18171c', shoe: '#2a2730', skin: '#eec39a', frame: '#dfe7f0', lash: 1, bow: 0, archer: '#17161a', stance: 'archer', trim: '#c8413c' }),
   H('Piya', 0, { friend: 1, hair: 'tudung', hairC: '#17161b', shawl: 1, hat: 'cap', hatC: '#cdd5e6', capS: 1.08, top: '#64294c', top2: '#4b1d39', sleeve: '#64294c', longS: 1, slim: 1, peplum: '#64294c', cuffs: '#4b1d39', pants: '#1c1b21', shoe: '#e9e6ea', skin: '#e3b088', frame: '#4a1c2a', frameR: .118, trim: '#8a3a66' }),
-  H('Danial', 0, { friend: 1, hair: 'curtain', hairC: '#17141a', brow: '#17141a', grin: 1, top: '#e9effa', top2: '#e9effa', shirt: '#8497c4', sleeve: '#e9effa', collar: '#fbfcff', pants: '#79a3cf', wide: '#8fb6dc', shoe: '#f4f4f6', skin: '#c68d5f', bangle: ['#cfd5de', '#e3b552', '#3a3f4c'], stance: 'waist', trim: '#6f8fd0' }),
+  H('Ittiut', 0, { friend: 1, hair: 'curtain', hairC: '#17141a', brow: '#17141a', grin: 1, top: '#e9effa', top2: '#e9effa', shirt: '#8497c4', sleeve: '#e9effa', collar: '#fbfcff', pants: '#79a3cf', wide: '#8fb6dc', shoe: '#f4f4f6', skin: '#c68d5f', bangle: ['#cfd5de', '#e3b552', '#3a3f4c'], stance: 'waist', trim: '#6f8fd0' }),
 ];
 const RAIN = ['#ff6b8b', '#ffb03a', '#ffe45c', '#6fdc8c', '#5ab8ff', '#b48cff'];
 
